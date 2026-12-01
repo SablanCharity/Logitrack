@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\RichText;
+
 class SimilarityService
 {
     public function __construct(
@@ -28,6 +30,9 @@ class SimilarityService
         string $proposedText,
         string $existingText
     ): array {
+        $proposedText = RichText::plainText($proposedText);
+        $existingText = RichText::plainText($existingText);
+
         /*
          * ---------------------------------------------------------
          * 1. PREPROCESSING
@@ -405,6 +410,9 @@ class SimilarityService
         $results = [];
 
         foreach ($existingStudies as $study) {
+            $study['title'] = RichText::plainText((string) ($study['title'] ?? ''));
+            $study['abstract'] = RichText::plainText((string) ($study['abstract'] ?? ''));
+
             $existingText = trim(
                 ($study['title'] ?? '') .
                 ' ' .

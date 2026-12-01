@@ -11,7 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('student_capstone_submissions', function (Blueprint $table) {
+        if (! Schema::hasTable('student_capstone_submissions')
+            || Schema::hasColumn('student_capstone_submissions', 'views_count')) {
+            return;
+        }
+
+        Schema::table('student_capstone_submissions', function (Blueprint $table): void {
             $table->unsignedInteger('views_count')->default(0);
         });
     }
@@ -21,7 +26,12 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('student_capstone_submissions', function (Blueprint $table) {
+        if (! Schema::hasTable('student_capstone_submissions')
+            || ! Schema::hasColumn('student_capstone_submissions', 'views_count')) {
+            return;
+        }
+
+        Schema::table('student_capstone_submissions', function (Blueprint $table): void {
             $table->dropColumn('views_count');
         });
     }

@@ -32,8 +32,8 @@
                     <label for="program" class="lt-label">Program</label>
                     <select id="program" name="program" class="lt-select" required>
                         <option value="">Select program</option>
-                        <option value="BSCS">Computer Science (CS)</option>
-                        <option value="BSIT">Information Technology (IT)</option>
+                        <option value="BSCS">Bachelor of Science in Computer Science</option>
+                        <option value="BSIT">Bachelor of Science in Information Technology</option>
                     </select>
                 </div>
                 <div class="lt-field">
@@ -56,8 +56,8 @@
                     <label for="program-filter" class="lt-sr-only">Filter by program</label>
                     <select id="program-filter" name="program_filter" class="lt-select">
                         <option value="">All programs</option>
-                        <option value="BSCS" @selected($programFilter === 'BSCS')>Computer Science (CS)</option>
-                        <option value="BSIT" @selected($programFilter === 'BSIT')>Information Technology (IT)</option>
+                        <option value="BSCS" @selected($programFilter === 'BSCS')>Bachelor of Science in Computer Science</option>
+                        <option value="BSIT" @selected($programFilter === 'BSIT')>Bachelor of Science in Information Technology</option>
                     </select>
                 </div>
                 <div class="lt-field">
@@ -84,7 +84,11 @@
                                 <td><input type="checkbox" form="bulk-delete-form" class="masterlist-record-checkbox" name="records[]" value="{{ $record->id }}" aria-label="Select {{ $record->student_number }}"></td>
                                 <td>{{ $record->student_number }}</td>
                                 <td>{{ $record->name ?: trim($record->first_name.' '.$record->last_name) ?: '—' }}</td>
-                                <td>{{ $record->program ?: '—' }}</td>
+                                <td>{{ match ($record->program) {
+                                    'BSCS' => 'Bachelor of Science in Computer Science',
+                                    'BSIT' => 'Bachelor of Science in Information Technology',
+                                    default => $record->program ?: '—',
+                                } }}</td>
                                 <td>{{ $record->created_at?->format('M d, Y') ?? '—' }}</td>
                                 <td>
                                     @if($capstoneStatuses->has($record->student_number))

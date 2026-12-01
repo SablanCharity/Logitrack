@@ -2,10 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Classroom;
-use App\Models\ClassroomMember;
-use App\Models\GroupMember;
-use App\Models\GroupRoom;
+use App\Models\CapstoneSubmissionWindow;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -14,80 +11,72 @@ class CapstoneSubmissionWindowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_students_cannot_submit_when_admin_has_closed_submissions(): void
-    {
-        [$student, $groupRoom] = $this->createStudentGroup();
-
-        $this->actingAs($student)
-            ->get(route('student.capstone.create', $groupRoom))
-            ->assertRedirect(route('student.group-room.show', $groupRoom))
-            ->assertSessionHas('error');
-
-        $this->actingAs($student)
-            ->post(route('student.capstone.store', $groupRoom), [
-                'title' => 'Closed Study',
-                'abstract' => 'This study cannot be submitted while closed.',
-                'publication_date' => '2026-10-25',
-            ])
-            ->assertSessionHas('error');
-    }
-
-    public function test_admin_can_open_submissions_and_students_can_submit(): void
+    public function test_admin_can_set_due_date_and_open_group_submissions(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        [$student, $groupRoom] = $this->createStudentGroup();
+        $deadline = now()->addDays(3);
 
         $this->actingAs($admin)
-            ->get(route('admin.capstones'))
-            ->assertOk()
-            ->assertSee('Open Capstone Submissions');
-
-        $this->actingAs($admin)
-            ->patch(route('admin.capstones.submission-window'))
-            ->assertRedirect()
-            ->assertSessionHas('success', 'Capstone submissions are now open.');
-
-        $this->actingAs($student)
-            ->post(route('student.capstone.store', $groupRoom), [
-                'title' => 'Open Study',
-                'abstract' => 'This study can be submitted while open.',
-                'publication_date' => '2026-10-25',
+            ->from(route('admin.group-submissions.index'))
+            ->patch(route('admin.group-submissions.submission-window'), [
+                'deadline_on' => $deadline->toDateString(),
             ])
-            ->assertRedirect(route('student.group-room.show', $groupRoom));
+            ->assertRedirect(route('admin.group-submissions.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('capstone_submission_windows', [
+            'id' => 1,
+            'is_open' => false,
+        ]);
+        $this->assertSame($deadline->toDateString(), CapstoneSubmissionWindow::current()->deadline_on->toDateString());
+
+        $this->actingAs($admin)
+            ->from(route('admin.group-submissions.index'))
+            ->patch(route('admin.group-submissions.toggle-submission-window'))
+            ->assertRedirect(route('admin.group-submissions.index'))
+            ->assertSessionHas('success', 'Capstone submissions are now open until '.$deadline->format('M d, Y').'.');
+
+        $this->assertDatabaseHas('capstone_submission_windows', [
+            'id' => 1,
+            'is_open' => true,
+        ]);
     }
 
-    /**
-     * @return array{0: User, 1: GroupRoom}
-     */
-    private function createStudentGroup(): array
+    public function test_admin_cannot_open_group_submissions_after_the_deadline(): void
     {
-        $student = User::factory()->create([
-            'role' => 'student',
-            'is_approved' => true,
-            'program' => 'BSCS',
-            'year_section' => '4A',
-        ]);
-        $instructor = User::factory()->create(['role' => 'instructor']);
-        $classroom = Classroom::create([
-            'instructor_id' => $instructor->id,
-            'classroom_name' => 'Computer Science',
-            'class_code' => 'CS-'.fake()->unique()->numerify('###'),
-        ]);
-        ClassroomMember::create([
-            'classroom_id' => $classroom->id,
-            'user_id' => $student->id,
-            'status' => 'approved',
-        ]);
-        $groupRoom = GroupRoom::create([
-            'classroom_id' => $classroom->id,
-            'group_name' => 'Research Group',
-        ]);
-        GroupMember::create([
-            'group_room_id' => $groupRoom->id,
-            'user_id' => $student->id,
-            'is_leader' => true,
+        $admin = User::factory()->create(['role' => 'admin']);
+        CapstoneSubmissionWindow::current()->update([
+            'deadline_on' => now()->subDay()->toDateString(),
+            'is_open' => false,
         ]);
 
-        return [$student, $groupRoom];
+        $this->actingAs($admin)
+            ->from(route('admin.group-submissions.index'))
+            ->patch(route('admin.group-submissions.toggle-submission-window'))
+            ->assertRedirect(route('admin.group-submissions.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('capstone_submission_windows', [
+            'id' => 1,
+            'is_open' => false,
+        ]);
+    }
+
+    public function test_student_submission_is_rejected_when_group_submissions_are_closed(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+        CapstoneSubmissionWindow::current()->update([
+            'deadline_on' => now()->addDay()->toDateString(),
+            'is_open' => false,
+        ]);
+
+        $this->actingAs($student)
+            ->from(route('student.group-submissions.create'))
+            ->post(route('student.group-submissions.store'))
+            ->assertRedirect(route('student.group-submissions.create'))
+            ->assertSessionHas(
+                'error',
+                'Capstone submissions are currently closed. Please check the submission dates on the dashboard or contact the administrator.'
+            );
     }
 }

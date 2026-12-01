@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\ArchivedCapstone;
-use App\Models\CapstoneProject;
+use App\Models\StudentCapstoneSubmission;
 use App\Services\CapstoneRecommendationService;
 use App\Services\SimilarityService;
+use App\Support\RichText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,11 +26,8 @@ class SimilarityController extends Controller
     {
         $user = $request->user();
         abort_if($user->role === 'admin', 403, 'Similarity checking is not available to administrators.');
-        $classroomId = $user->role === 'student'
-            ? $user->classroomMemberships()->where('status', 'approved')->value('classroom_id')
-            : null;
 
-        return view('similarity.index', compact('classroomId'));
+        return view('similarity.index');
     }
 
     /**
@@ -62,28 +60,19 @@ class SimilarityController extends Controller
         /*
          * Combine the title and abstract for analysis.
          */
-        $proposedText = trim(
-            $validated['title'].' '.$validated['abstract']
-        );
+        $title = RichText::plainText($validated['title']);
+        $abstract = RichText::plainText($validated['abstract']);
+        $proposedText = trim($title.' '.$abstract);
 
-        /*
-         * Retrieve approved modern repository studies.
-         */
-        $modernStudies = CapstoneProject::query()
-            ->where(
-                'status',
-                config(
-                    'similarity.repository_status',
-                    'admin_approved'
-                )
-            )
+        $studentStudies = StudentCapstoneSubmission::query()
+            ->where('status', 'approved')
             ->get()
-            ->map(function (CapstoneProject $study): array {
+            ->map(function (StudentCapstoneSubmission $study): array {
                 return [
                     'id' => $study->id,
-                    'title' => $study->title ?? '',
-                    'abstract' => $study->abstract ?? '',
-                    'type' => 'modern',
+                    'title' => RichText::plainText($study->title ?? ''),
+                    'abstract' => RichText::plainText($study->abstract ?? ''),
+                    'type' => 'student',
                     'study' => $study,
                 ];
             });
@@ -97,17 +86,17 @@ class SimilarityController extends Controller
             ->map(function (ArchivedCapstone $study): array {
                 return [
                     'id' => $study->id,
-                    'title' => $study->title ?? '',
-                    'abstract' => $study->abstract ?? '',
+                    'title' => RichText::plainText($study->title ?? ''),
+                    'abstract' => RichText::plainText($study->abstract ?? ''),
                     'type' => 'old',
                     'study' => $study,
                 ];
             });
 
         /*
-         * Merge both modern and old studies into a single array.
+         * Merge approved student submissions and archived studies.
          */
-        $existingStudies = $modernStudies->concat($oldStudies)->values()->all();
+        $existingStudies = $studentStudies->concat($oldStudies)->values()->all();
 
         /*
          * Compare the proposed study against all approved studies.
@@ -131,8 +120,8 @@ class SimilarityController extends Controller
 
         try {
             $recommendations = $this->recommendationService->recommend(
-                $validated['title'],
-                $validated['abstract'],
+                $title,
+                $abstract,
                 array_slice($results, 0, 5)
             );
         } catch (RuntimeException $exception) {
@@ -144,26 +133,20 @@ class SimilarityController extends Controller
          * Display only the most similar capstone project.
          * The study count still reflects ALL approved studies compared.
          */
-        $user = $request->user();
-        $classroomId = $user->role === 'student'
-            ? $user->classroomMemberships()->where('status', 'approved')->value('classroom_id')
-            : null;
-
         return view(
             'similarity.results',
             [
-                'title' => $validated['title'],
-                'abstract' => $validated['abstract'],
+                'title' => $title,
+                'abstract' => $abstract,
 
-                'proposedTitle' => $validated['title'],
-                'proposedAbstract' => $validated['abstract'],
+                'proposedTitle' => $title,
+                'proposedAbstract' => $abstract,
 
                 'results' => $results,
                 'studyCount' => count($existingStudies),
 
                 'recommendations' => $recommendations,
                 'recommendationError' => $recommendationError,
-                'classroomId' => $classroomId,
             ]
         );
     }

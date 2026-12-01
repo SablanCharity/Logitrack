@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\ArchivedCapstone;
-use App\Models\CapstoneProject;
+use App\Models\StudentCapstoneSubmission;
 use App\Services\Ocr\MetadataExtractionService;
 use App\Services\Ocr\TesseractService;
+use App\Support\RichText;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 class ArchivedCapstoneController extends Controller
 {
@@ -29,22 +30,23 @@ class ArchivedCapstoneController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $request->validate([
-            'image' => ['required', 'image', 'mimes:jpeg,png,jpg,pdf', 'max:10240'],
+        $validated = $request->validate([
+            'images' => ['required', 'array', 'min:1', 'max:2'],
+            'images.*' => ['required', 'image', 'mimes:jpeg,png,jpg', 'max:10240'],
         ]);
 
-        // Store the uploaded image in storage/app/public/ocr_uploads
-        
-// Store the uploaded file in private storage
-$imagePath = $request->file('image')->store('ocr_uploads', 'local');
-
-// Get the private file's absolute path for OCR processing
-$fullPath = Storage::disk('local')->path($imagePath);
-
-
         try {
-            // Run Tesseract OCR
-            $rawText = $tesseract->extractText($fullPath);
+            $imagePaths = [];
+            $textPages = [];
+
+            foreach ($validated['images'] as $image) {
+                $imagePath = $image->store('ocr_uploads', 'local');
+                $imagePaths[] = $imagePath;
+                $textPages[] = $tesseract->extractText(Storage::disk('local')->path($imagePath));
+            }
+
+            $imagePath = $imagePaths[0];
+            $rawText = implode("\n\n", $textPages);
 
             // Extract structured metadata
             $metadata = $extractor->extract($rawText);
@@ -60,6 +62,7 @@ $fullPath = Storage::disk('local')->path($imagePath);
                 'institution' => $metadata['institution'],
                 'publication_date' => $metadata['publication_date'],
                 'metadata_image_path' => $imagePath,
+                'metadata_image_paths' => $imagePaths,
                 'ocr_text' => $rawText,
                 'status' => 'pending',
             ]);
@@ -68,10 +71,10 @@ $fullPath = Storage::disk('local')->path($imagePath);
                 ->with('success', 'OCR processing complete. Please review and verify the extracted metadata.');
 
         } catch (\Exception $e) {
-            return back()->withErrors(['image' => 'OCR processing failed: '.$e->getMessage()]);
+            return back()->withErrors(['images' => 'OCR processing failed: '.$e->getMessage()]);
         }
     }
-    
+
     // Display the human review and verification form
     public function review(ArchivedCapstone $archivedCapstone)
     {
@@ -93,7 +96,13 @@ $fullPath = Storage::disk('local')->path($imagePath);
             abort(403, 'Approved capstones cannot be changed by OJTs.');
         }
 
-        $validated = $request->validate([
+        $titleHtml = RichText::sanitize($request->input('title'));
+        $abstractHtml = RichText::sanitize($request->input('abstract'));
+        $requestData = $request->all();
+        $requestData['title'] = RichText::plainText($titleHtml);
+        $requestData['abstract'] = RichText::plainText($abstractHtml);
+
+        $validated = Validator::make($requestData, [
             'title' => ['required', 'string', 'max:255'],
             'abstract' => ['nullable', 'string'],
             'authors' => ['nullable', 'string'],
@@ -102,7 +111,10 @@ $fullPath = Storage::disk('local')->path($imagePath);
             'department' => ['nullable', 'string', 'max:255'],
             'institution' => ['nullable', 'string', 'max:255'],
             'publication_date' => ['nullable', 'string', 'max:255'],
-        ]);
+        ])->validate();
+
+        $validated['title'] = $titleHtml;
+        $validated['abstract'] = $abstractHtml;
 
         if (isset($validated['authors']) && is_string($validated['authors'])) {
             $validated['authors'] = array_map('trim', explode(',', $validated['authors']));
@@ -167,16 +179,17 @@ $fullPath = Storage::disk('local')->path($imagePath);
             }
         }
 
-        $approvedModernCapstones = CapstoneProject::query()
-            ->where('status', 'admin_approved')
-            ->get(['title', 'abstract', 'program', 'publication_date']);
+        $approvedStudentSubmissions = StudentCapstoneSubmission::query()
+            ->with('submitter')
+            ->where('status', 'approved')
+            ->get();
 
-        foreach ($approvedModernCapstones as $approvedCapstone) {
+        foreach ($approvedStudentSubmissions as $approvedCapstone) {
             if ($archivedMetadata === [
                 'title' => $this->normalizeMetadataValue($approvedCapstone->title),
                 'abstract' => $this->normalizeMetadataValue($approvedCapstone->abstract),
-                'program' => $this->normalizeMetadataValue($approvedCapstone->program),
-                'publication_date' => $this->normalizePublicationDate($approvedCapstone->publication_date),
+                'program' => $this->normalizeMetadataValue($approvedCapstone->submitter?->program),
+                'publication_date' => $this->normalizePublicationDate($approvedCapstone->submitted_date),
             ]) {
                 return true;
             }
@@ -187,7 +200,7 @@ $fullPath = Storage::disk('local')->path($imagePath);
 
     private function normalizeMetadataValue(?string $value): string
     {
-        return strtolower(trim(preg_replace('/\s+/', ' ', $value ?? '') ?? ''));
+        return strtolower(trim(preg_replace('/\s+/', ' ', RichText::plainText($value)) ?? ''));
     }
 
     private function normalizePublicationDate(mixed $value): string

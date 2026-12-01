@@ -79,7 +79,7 @@
                     </div>
                     <button type="submit" class="lt-btn lt-btn--primary" style="flex: 0 0 auto; white-space: nowrap;">Save due date</button>
                 </form>
-                <form method="POST" action="{{ route('admin.capstones.submission-window') }}" style="margin: 0;">
+                <form method="POST" action="{{ route('admin.group-submissions.toggle-submission-window') }}" style="margin: 0;">
                     @csrf
                     @method('PATCH')
                     <button type="submit" class="lt-btn {{ $submissionWindow->isCurrentlyOpen() ? 'lt-btn--danger-ghost' : 'lt-btn--green' }}" style="flex: 0 0 auto; white-space: nowrap;" @if($submissionWindow->deadline_on === null || $submissionWindow->deadline_on->toDateString() < now()->toDateString()) @disabled(!$submissionWindow->isCurrentlyOpen()) @endif>
@@ -134,7 +134,7 @@
                         @forelse($studentSubmissions as $studentSubmission)
                             <tr>
                                 <td style="min-width: 220px;">
-                                    <strong class="lt-table__title">{{ $studentSubmission->title }}</strong>
+                                    <strong class="lt-table__title">{!! \App\Support\RichText::inline($studentSubmission->title) !!}</strong>
                                 </td>
                                 <td>{{ $studentSubmission->submitter->first_name }} {{ $studentSubmission->submitter->last_name }}</td>
                                 <td>{{ $studentSubmission->adviserUser ? trim($studentSubmission->adviserUser->first_name.' '.$studentSubmission->adviserUser->last_name) : '—' }}</td>

@@ -35,21 +35,6 @@ class User extends Authenticatable
         ];
     }
 
-    public function classrooms(): HasMany
-    {
-        return $this->hasMany(Classroom::class, 'instructor_id');
-    }
-
-    public function classroomMemberships(): HasMany
-    {
-        return $this->hasMany(ClassroomMember::class);
-    }
-
-    public function groupMemberships(): HasMany
-    {
-        return $this->hasMany(GroupMember::class);
-    }
-
     public function studentCapstoneSubmissions(): HasMany
     {
         return $this->hasMany(StudentCapstoneSubmission::class, 'submitted_by');

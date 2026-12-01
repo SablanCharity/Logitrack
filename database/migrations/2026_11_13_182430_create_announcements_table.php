@@ -9,7 +9,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('announcements', function (Blueprint $table) {
+        if (Schema::hasTable('announcements')) {
+            return;
+        }
+
+        Schema::create('announcements', function (Blueprint $table): void {
             $table->id();
 
             $table->foreignId('user_id')
@@ -22,7 +26,7 @@ return new class extends Migration
             $table->enum('audience', [
                 'all',
                 'students',
-                'instructors'
+                'instructors',
             ])->default('all');
 
             $table->boolean('is_published')->default(true);

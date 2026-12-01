@@ -40,13 +40,13 @@
 
                 <div class="lt-field">
                     <label for="image-first" class="lt-label">First Image (processed first)</label>
-                    <input type="file" id="image-first" name="images[0]" class="lt-input" accept=".jpeg,.png,.jpg" required>
+                    <input type="file" id="image-first" name="images[]" class="lt-input" accept=".jpeg,.png,.jpg" required>
                     <span class="lt-hint">Choose the page you want OCR to read first, such as the title page.</span>
                 </div>
 
                 <div class="lt-field">
                     <label for="image-second" class="lt-label">Second Image (processed below the first)</label>
-                    <input type="file" id="image-second" name="images[1]" class="lt-input" accept=".jpeg,.png,.jpg">
+                    <input type="file" id="image-second" name="images[]" class="lt-input" accept=".jpeg,.png,.jpg">
                     <span class="lt-hint">Optional. Choose the next page, such as the continuation of the abstract. Each image can be up to 10MB.</span>
                 </div>
 

@@ -14,7 +14,7 @@
             <div class="lt-page-head__row">
                 <div>
                     <h1>Instructor Accounts</h1>
-                    <p class="lt-page-head__sub">Upload an instructor/adviser list and manage existing administrator or instructor accounts.</p>
+                    <p class="lt-page-head__sub">Upload an instructor list and manage existing administrator or instructor accounts.</p>
                 </div>
             </div>
         </div>

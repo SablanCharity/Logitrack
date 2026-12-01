@@ -2,34 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use App\Models\Classroom;
-use App\Models\ClassroomMember;
-use App\Models\GroupRoom;
-use App\Models\GroupMember;
-use App\Models\CapstoneProject;
+use App\Models\ArchivedCapstone;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class SimilarityMockDataSeeder extends Seeder
 {
     public function run(): void
     {
-        // Reuse the sample accounts created by DatabaseSeeder.
-        $admin = User::where('email', 'admin@logitrack.test')
-            ->firstOrFail();
-
-        $instructor = User::where('email', 'instructor@test.com')
-            ->firstOrFail();
-
-        $classroom = Classroom::updateOrCreate(
-            ['class_code' => 'SIM-TEST-2026'],
-            [
-                'instructor_id' => $instructor->id,
-                'classroom_name' => 'Similarity Testing Class',
-            ]
-        );
-
         $studies = [
             [
                 'email' => 'sim.student1@test.com',
@@ -82,67 +61,19 @@ class SimilarityMockDataSeeder extends Seeder
         ];
 
         foreach ($studies as $index => $study) {
-            // Create a sample student account.
-            $student = User::updateOrCreate(
-                ['email' => $study['email']],
+            ArchivedCapstone::updateOrCreate(
+                ['title' => $study['title']],
                 [
-                    'first_name' => $study['first_name'],
-                    'last_name' => $study['last_name'],
-                    'password' => Hash::make('Password123!'),
-                    'role' => 'student',
-                    'program' => $study['program'],
-                    'year_section' => '4-1',
-                    'is_approved' => true,
-                ]
-            );
-
-            // Ensure the student belongs to the testing classroom.
-            ClassroomMember::updateOrCreate(
-                [
-                    'classroom_id' => $classroom->id,
-                    'user_id' => $student->id,
-                ],
-                ['status' => 'approved']
-            );
-
-            // Create a group room for each study.
-            $groupRoom = GroupRoom::updateOrCreate(
-                [
-                    'classroom_id' => $classroom->id,
-                    'group_name' => 'Similarity Test Group ' . ($index + 1),
-                ],
-                []
-            );
-
-            // Add the student as group leader.
-            GroupMember::updateOrCreate(
-                [
-                    'group_room_id' => $groupRoom->id,
-                    'user_id' => $student->id,
-                ],
-                ['is_leader' => true]
-            );
-
-            // Add the study to the approved repository.
-            CapstoneProject::updateOrCreate(
-                ['group_room_id' => $groupRoom->id],
-                [
-                    'submitted_by' => $student->id,
-                    'verified_by' => $instructor->id,
-                    'approved_by' => $admin->id,
-                    'title' => $study['title'],
                     'abstract' => $study['abstract'],
+                    'authors' => [$study['first_name'].' '.$study['last_name']],
+                    'adviser' => 'LogiTrack Instructor',
                     'program' => $study['program'],
-                    'year_section' => '4-1',
                     'publication_date' => now()
                         ->subYears(1)
                         ->addDays($index)
                         ->toDateString(),
-                    'status' => 'admin_approved',
-                    'submitted_at' => now()->subDays(10),
-                    'verified_at' => now()->subDays(5),
+                    'status' => 'approved',
                     'approved_at' => now()->subDays(2),
-                    'return_reason' => null,
                 ]
             );
         }

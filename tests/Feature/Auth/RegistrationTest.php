@@ -43,8 +43,8 @@ class RegistrationTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Student',
             'email' => 'test@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ]);
 
         $response->assertRedirect(route('register.otp'));
@@ -71,7 +71,7 @@ class RegistrationTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Student',
             'role' => 'student',
-            'is_approved' => false,
+            'is_approved' => true,
             'program' => 'BSIT',
         ]);
         $this->assertTrue(auth()->user()->hasVerifiedEmail());
@@ -92,7 +92,7 @@ class RegistrationTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Student',
             'email' => 'test@example.com',
-            'password' => 'password123',
+            'password' => 'Password123!',
             'password_confirmation' => 'different-password',
         ]);
 
@@ -117,8 +117,8 @@ class RegistrationTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Student',
             'email' => 'test@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ])->assertRedirect(route('register.otp'));
 
         $response = $this->from(route('register.otp'))->post(route('register.otp.store'), ['otp' => '000000']);
@@ -143,8 +143,8 @@ class RegistrationTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Student',
             'email' => 'test@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ])->assertRedirect(route('register.otp'));
 
         foreach (range(1, 5) as $attempt) {
@@ -171,8 +171,8 @@ class RegistrationTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Student',
             'email' => 'test@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ])->assertRedirect(route('register.otp'));
 
         $this->travel(11)->minutes();
@@ -191,8 +191,8 @@ class RegistrationTest extends TestCase
             'first_name' => 'Test',
             'last_name' => 'Student',
             'email' => 'test@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ]);
 
         $response->assertRedirect('/register')->assertSessionHasErrors('student_number');

@@ -27,12 +27,16 @@
                 @method('PUT')
                 <input type="hidden" name="type" value="{{ $type }}">
                 <div class="lt-field">
-                    <label for="title" class="lt-label">Title</label>
-                    <input id="title" name="title" class="lt-input" value="{{ old('title', $capstone->title) }}" required>
+                    <label for="repository-title-editor" class="lt-label">Title</label>
+                    <input id="title" name="title" type="hidden" data-label="Title" value="{{ old('title', \App\Support\RichText::editorHtml($capstone->title)) }}">
+                    <div id="repository-title-editor" class="rich-text-editor" data-rich-text-editor data-input="title" data-initial-html="{{ \App\Support\RichText::editorHtml(old('title', $capstone->title)) }}"></div>
+                    <span class="rich-text-error" data-rich-text-error hidden>Enter a title.</span>
                 </div>
                 <div class="lt-field">
-                    <label for="abstract" class="lt-label">Abstract</label>
-                    <textarea id="abstract" name="abstract" class="lt-textarea" rows="7">{{ old('abstract', $capstone->abstract) }}</textarea>
+                    <label for="repository-abstract-editor" class="lt-label">Abstract</label>
+                    <input id="abstract" name="abstract" type="hidden" data-label="Abstract" value="{{ old('abstract', \App\Support\RichText::editorHtml($capstone->abstract)) }}">
+                    <div id="repository-abstract-editor" class="rich-text-editor rich-text-editor--abstract" data-rich-text-editor data-input="abstract" data-initial-html="{{ \App\Support\RichText::editorHtml(old('abstract', $capstone->abstract)) }}"></div>
+                    <span class="rich-text-error" data-rich-text-error hidden>Enter an abstract.</span>
                 </div>
                 <div class="lt-field">
                     <label for="authors" class="lt-label">Authors (comma separated)</label>

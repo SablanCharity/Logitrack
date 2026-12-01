@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\ArchivedCapstone;
-use App\Models\CapstoneProject;
 use App\Models\StudentCapstoneSubmission;
+use App\Support\RichText;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 class RepositoryController extends Controller
 {
@@ -61,28 +63,6 @@ class RepositoryController extends Controller
             ->get();
         /*
         |--------------------------------------------------------------------------
-        | LOAD MODERN APPROVED CAPSTONES
-        |--------------------------------------------------------------------------
-        */
-
-        $modernCapstones = CapstoneProject::with([
-            'groupRoom.classroom.instructor',
-            'groupRoom.members.user',
-        ])
-            ->where('status', 'admin_approved')
-            ->get()
-            ->map(function ($item) {
-                $item->source_type = 'modern';
-
-                $item->study_year = $item->publication_date
-                    ? $this->publicationYear($item->publication_date)
-                    : null;
-
-                return $item;
-            });
-
-        /*
-        |--------------------------------------------------------------------------
         | LOAD APPROVED ARCHIVED / OCR CAPSTONES
         |--------------------------------------------------------------------------
         */
@@ -96,6 +76,7 @@ class RepositoryController extends Controller
         $studentCapstones = StudentCapstoneSubmission::with([
             'submitter',
             'adviserUser',
+            'technicalCriticUser',
             'authors.masterlistRecord',
         ])
             ->where('status', 'approved')
@@ -111,12 +92,11 @@ class RepositoryController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | COMBINE MODERN AND ARCHIVED RECORDS
+        | COMBINE ARCHIVED AND STUDENT SUBMISSIONS
         |--------------------------------------------------------------------------
         */
 
-        $allCapstones = $modernCapstones
-            ->concat($archivedCapstones)
+        $allCapstones = $archivedCapstones
             ->concat($studentCapstones)
             ->values();
 
@@ -131,7 +111,7 @@ class RepositoryController extends Controller
         |
         */
 
-        // Combined total of all approved modern and archived studies.
+        // Combined total of all approved archived and student studies.
         $totalCapstoneStudies = $allCapstones->count();
 
         // Total approved BSIT / Information Technology capstones.
@@ -208,8 +188,8 @@ class RepositoryController extends Controller
             $filteredCapstones = $filteredCapstones->filter(function ($item) use ($keywords) {
 
                 $searchableText = mb_strtolower(implode(' ', array_filter([
-                    $item->title ?? '',
-                    $item->abstract ?? '',
+                    RichText::plainText($item->title ?? ''),
+                    RichText::plainText($item->abstract ?? ''),
                     $item->program ?? '',
                     $this->getAdviserName($item),
                     $this->getAuthorsText($item),
@@ -283,12 +263,12 @@ class RepositoryController extends Controller
 
             // Alphabetical order.
             'title_asc' => $filteredCapstones->sortBy(
-                fn ($item) => mb_strtolower($item->title ?? '')
+                fn ($item) => mb_strtolower(RichText::plainText($item->title ?? ''))
             ),
 
             // Reverse alphabetical order.
             'title_desc' => $filteredCapstones->sortByDesc(
-                fn ($item) => mb_strtolower($item->title ?? '')
+                fn ($item) => mb_strtolower(RichText::plainText($item->title ?? ''))
             ),
 
             // Highest views first.
@@ -393,7 +373,6 @@ class RepositoryController extends Controller
             'totalBsitCapstones' => $totalBsitCapstones,
             'totalCsTheses' => $totalCsTheses,
 
-            'classroomId' => null,
             'announcements' => $announcements,
         ]);
     }
@@ -407,7 +386,7 @@ class RepositoryController extends Controller
     public function show(Request $request, int $capstoneId): View
     {
         $returnParameters = $request->validate([
-            'type' => ['nullable', 'in:old,modern,student'],
+            'type' => ['nullable', 'in:old,student'],
             'return_to' => ['nullable', 'in:dashboard,repository,instructor_repository'],
             'search' => ['nullable', 'string', 'max:255'],
             'year' => ['nullable', 'digits:4', 'integer', 'min:1900', 'max:'.(now()->year + 1)],
@@ -437,15 +416,7 @@ class RepositoryController extends Controller
         $type = $returnParameters['type']
             ?? (ArchivedCapstone::whereKey($capstoneId)->exists()
                 ? 'old'
-                : (StudentCapstoneSubmission::whereKey($capstoneId)->exists() ? 'student' : 'modern'));
-
-        $user = $request->user();
-
-        $classroomId = $user && $user->role === 'student'
-            ? $user->classroomMemberships()
-                ->where('status', 'approved')
-                ->value('classroom_id')
-            : null;
+                : 'student');
 
         if ($type === 'old') {
 
@@ -461,6 +432,7 @@ class RepositoryController extends Controller
             $capstone = StudentCapstoneSubmission::with([
                 'submitter',
                 'adviserUser',
+                'technicalCriticUser',
                 'authors.masterlistRecord',
             ])
                 ->where('status', 'approved')
@@ -470,21 +442,9 @@ class RepositoryController extends Controller
             $capstone->program = $capstone->submitter?->program;
             $capstone->publication_date = $capstone->submitted_date;
             $capstone->increment('views_count');
-        } else {
-
-            $capstone = CapstoneProject::with([
-                'groupRoom.classroom.instructor',
-                'groupRoom.members.user',
-            ])
-                ->where('status', 'admin_approved')
-                ->findOrFail($capstoneId);
-
-            $capstone->source_type = 'modern';
-
-            $capstone->increment('views_count');
         }
 
-        return view('repository.show', compact('capstone', 'classroomId', 'backUrl'));
+        return view('repository.show', compact('capstone', 'backUrl'));
     }
 
     /*
@@ -496,12 +456,12 @@ class RepositoryController extends Controller
     public function edit(Request $request, int $capstoneId): View
     {
         $type = $request->validate([
-            'type' => ['required', 'in:old,modern'],
+            'type' => ['required', 'in:old'],
         ])['type'];
 
-        $capstone = $type === 'old'
-            ? ArchivedCapstone::query()->where('status', 'approved')->findOrFail($capstoneId)
-            : CapstoneProject::query()->where('status', 'admin_approved')->findOrFail($capstoneId);
+        $capstone = ArchivedCapstone::query()
+            ->where('status', 'approved')
+            ->findOrFail($capstoneId);
 
         return view('repository.edit', compact('capstone', 'type'));
     }
@@ -514,8 +474,14 @@ class RepositoryController extends Controller
 
     public function update(Request $request, int $capstoneId): RedirectResponse
     {
-        $validated = $request->validate([
-            'type' => ['required', 'in:old,modern'],
+        $titleHtml = RichText::sanitize($request->input('title'));
+        $abstractHtml = RichText::sanitize($request->input('abstract'));
+        $requestData = $request->all();
+        $requestData['title'] = RichText::plainText($titleHtml);
+        $requestData['abstract'] = RichText::plainText($abstractHtml);
+
+        $validated = Validator::make($requestData, [
+            'type' => ['required', 'in:old'],
             'title' => ['required', 'string', 'max:255'],
             'abstract' => ['nullable', 'string'],
             'program' => ['nullable', 'string', 'max:255'],
@@ -523,39 +489,23 @@ class RepositoryController extends Controller
             'adviser' => ['nullable', 'string', 'max:255'],
             'institution' => ['nullable', 'string', 'max:255'],
             'authors' => ['nullable', 'string'],
+        ])->validate();
+
+        $capstone = ArchivedCapstone::query()
+            ->where('status', 'approved')
+            ->findOrFail($capstoneId);
+
+        $capstone->update([
+            'title' => $titleHtml,
+            'abstract' => $abstractHtml,
+            'program' => $validated['program'] ?? null,
+            'publication_date' => $validated['publication_date'] ?? null,
+            'adviser' => $validated['adviser'] ?? null,
+            'institution' => $validated['institution'] ?? null,
+            'authors' => isset($validated['authors'])
+                ? array_map('trim', explode(',', $validated['authors']))
+                : null,
         ]);
-
-        if ($validated['type'] === 'old') {
-
-            $capstone = ArchivedCapstone::query()
-                ->where('status', 'approved')
-                ->findOrFail($capstoneId);
-
-            $capstone->update([
-                'title' => $validated['title'],
-                'abstract' => $validated['abstract'] ?? null,
-                'program' => $validated['program'] ?? null,
-                'publication_date' => $validated['publication_date'] ?? null,
-                'adviser' => $validated['adviser'] ?? null,
-                'institution' => $validated['institution'] ?? null,
-                'authors' => isset($validated['authors'])
-                    ? array_map('trim', explode(',', $validated['authors']))
-                    : null,
-            ]);
-
-        } else {
-
-            $capstone = CapstoneProject::query()
-                ->where('status', 'admin_approved')
-                ->findOrFail($capstoneId);
-
-            $capstone->update([
-                'title' => $validated['title'],
-                'abstract' => $validated['abstract'] ?? null,
-                'program' => $validated['program'] ?? null,
-                'publication_date' => $validated['publication_date'] ?? null,
-            ]);
-        }
 
         return redirect()
             ->route('repository.show', [
@@ -570,7 +520,7 @@ class RepositoryController extends Controller
         abort_unless(auth()->user()?->role === 'admin', 403);
 
         $type = $request->validate([
-            'type' => ['required', 'in:old,modern,student'],
+            'type' => ['required', 'in:old,student'],
         ])['type'];
 
         if ($type === 'old') {
@@ -584,11 +534,6 @@ class RepositoryController extends Controller
 
             $capstone->delete();
             Storage::disk('public')->delete($imagePaths);
-        } elseif ($type === 'modern') {
-            CapstoneProject::query()
-                ->where('status', 'admin_approved')
-                ->findOrFail($capstoneId)
-                ->delete();
         } else {
             $submission = StudentCapstoneSubmission::query()
                 ->where('status', 'approved')
@@ -598,13 +543,38 @@ class RepositoryController extends Controller
                 $submission->manual_path,
                 $submission->system_path,
                 $submission->mentee_form_path,
+                $submission->completion_certificate_path,
+                $submission->english_critic_certificate_path,
+                $submission->technical_critic_certificate_path,
             ]);
 
             $submission->delete();
-            Storage::disk('local')->delete($filePaths);
+            Storage::disk('private')->delete($filePaths);
         }
 
         return back()->with('success', 'The study was deleted from the repository.');
+    }
+
+    public function setBestStudy(Request $request, int $capstoneId): RedirectResponse
+    {
+        $request->validate([
+            'type' => ['nullable', 'in:old'],
+        ]);
+
+        DB::transaction(function () use ($capstoneId): void {
+            $capstone = ArchivedCapstone::query()
+                ->where('status', 'approved')
+                ->lockForUpdate()
+                ->findOrFail($capstoneId);
+
+            ArchivedCapstone::query()
+                ->where('is_best', true)
+                ->update(['is_best' => false]);
+
+            $capstone->update(['is_best' => true]);
+        });
+
+        return back()->with('success', 'Best capstone study updated.');
     }
 
     /*
@@ -612,7 +582,7 @@ class RepositoryController extends Controller
     | PUBLICATION DATE TIMESTAMP
     |--------------------------------------------------------------------------
     |
-    | Converts modern Carbon dates and archived date strings into timestamps.
+    | Converts submission dates and archived date strings into timestamps.
     | Returns null when the date is empty or invalid.
     |
     */
@@ -644,30 +614,6 @@ class RepositoryController extends Controller
             $capstone->publication_date
         );
 
-        $capstone->groupRoom = (object) [
-            'id' => null,
-            'group_name' => 'Legacy Record Group',
-            'group_leader' => null,
-
-            'classroom' => (object) [
-                'name' => 'Legacy Repository',
-
-                'instructor' => (object) [
-                    'first_name' => $capstone->adviser,
-                    'last_name' => '',
-                ],
-            ],
-
-            'members' => collect($capstone->authors ?? [])->map(fn ($author) => (object) [
-                'is_leader' => false,
-
-                'user' => (object) [
-                    'first_name' => $author,
-                    'last_name' => '',
-                ],
-            ]),
-        ];
-
         return $capstone;
     }
 
@@ -690,12 +636,7 @@ class RepositoryController extends Controller
             ])));
         }
 
-        $instructor = $capstone->groupRoom?->classroom?->instructor;
-
-        return trim(implode(' ', array_filter([
-            $instructor?->first_name,
-            $instructor?->last_name,
-        ])));
+        return '';
     }
 
     /*
@@ -727,12 +668,7 @@ class RepositoryController extends Controller
                 ->implode(' ');
         }
 
-        return collect($capstone->groupRoom?->members ?? [])
-            ->map(fn ($member) => trim(implode(' ', array_filter([
-                $member->user?->first_name ?? null,
-                $member->user?->last_name ?? null,
-            ]))))
-            ->implode(' ');
+        return '';
     }
 
     /*

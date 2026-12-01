@@ -50,13 +50,17 @@
                         @method('PUT')
 
                         <div class="lt-field">
-                            <label for="title" class="lt-label">Title</label>
-                            <input type="text" id="title" name="title" class="lt-input" value="{{ old('title', $archivedCapstone->title) }}" required>
+                            <label for="archived-title-editor" class="lt-label">Extracted Title</label>
+                            <input type="hidden" id="title" name="title" data-label="Extracted Title" value="{{ old('title', \App\Support\RichText::editorHtml($archivedCapstone->title)) }}">
+                            <div id="archived-title-editor" class="rich-text-editor" data-rich-text-editor data-input="title" data-initial-html="{{ \App\Support\RichText::editorHtml(old('title', $archivedCapstone->title)) }}"></div>
+                            <span class="rich-text-error" data-rich-text-error hidden>Enter a title.</span>
                         </div>
 
                         <div class="lt-field">
-                            <label for="abstract" class="lt-label">Abstract</label>
-                            <textarea id="abstract" name="abstract" class="lt-textarea" rows="5">{{ old('abstract', $archivedCapstone->abstract) }}</textarea>
+                            <label for="archived-abstract-editor" class="lt-label">Extracted Abstract</label>
+                            <input type="hidden" id="abstract" name="abstract" data-label="Extracted Abstract" value="{{ old('abstract', \App\Support\RichText::editorHtml($archivedCapstone->abstract)) }}">
+                            <div id="archived-abstract-editor" class="rich-text-editor rich-text-editor--abstract" data-rich-text-editor data-input="abstract" data-initial-html="{{ \App\Support\RichText::editorHtml(old('abstract', $archivedCapstone->abstract)) }}"></div>
+                            <span class="rich-text-error" data-rich-text-error hidden>Enter an abstract.</span>
                         </div>
 
                         <div class="lt-field">

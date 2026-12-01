@@ -68,12 +68,16 @@
                 <h2 class="lt-card__title">Submission details</h2>
                 <div class="lt-form">
                     <div class="lt-field">
-                        <label for="title" class="lt-label">Capstone Title</label>
-                        <input id="title" name="title" class="lt-input" maxlength="255" value="{{ old('title', $submission?->title) }}" required>
+                        <label for="title-editor" class="lt-label">Capstone Title</label>
+                        <input id="title" name="title" type="hidden" data-label="Capstone Title" value="{{ old('title', \App\Support\RichText::editorHtml($submission?->title)) }}">
+                        <div id="title-editor" class="rich-text-editor" data-rich-text-editor data-input="title" data-initial-html="{{ \App\Support\RichText::editorHtml(old('title', $submission?->title)) }}"></div>
+                        <span class="rich-text-error" data-rich-text-error hidden>Enter a capstone title.</span>
                     </div>
                     <div class="lt-field">
-                        <label for="abstract" class="lt-label">Abstract</label>
-                        <textarea id="abstract" name="abstract" class="lt-textarea" rows="10" required>{{ old('abstract', $submission?->abstract) }}</textarea>
+                        <label for="abstract-editor" class="lt-label">Abstract</label>
+                        <input id="abstract" name="abstract" type="hidden" data-label="Abstract" value="{{ old('abstract', \App\Support\RichText::editorHtml($submission?->abstract)) }}">
+                        <div id="abstract-editor" class="rich-text-editor rich-text-editor--abstract" data-rich-text-editor data-input="abstract" data-initial-html="{{ \App\Support\RichText::editorHtml(old('abstract', $submission?->abstract)) }}"></div>
+                        <span class="rich-text-error" data-rich-text-error hidden>Enter an abstract.</span>
                     </div>
                     <div class="lt-field">
                         <label for="adviser" class="lt-label">Adviser</label>
@@ -81,6 +85,17 @@
                             <option value="">Select an instructor</option>
                             @foreach($instructors as $instructor)
                                 <option value="{{ $instructor->id }}" @selected(old('adviser', $submission?->adviser) == $instructor->id)>
+                                    {{ trim($instructor->first_name.' '.$instructor->last_name) }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="lt-field">
+                        <label for="technical_critic" class="lt-label">Technical Critic</label>
+                        <select id="technical_critic" name="technical_critic" class="lt-select" required>
+                            <option value="">Select an instructor</option>
+                            @foreach($instructors as $instructor)
+                                <option value="{{ $instructor->id }}" @selected(old('technical_critic', $submission?->technical_critic) == $instructor->id)>
                                     {{ trim($instructor->first_name.' '.$instructor->last_name) }}
                                 </option>
                             @endforeach
@@ -116,6 +131,21 @@
                         <input id="mentee_form" name="mentee_form" type="file" accept=".pdf,.doc,.docx" class="lt-input" @required(!$submission)>
                         @if($submission)<span class="lt-hint">Current file: {{ basename($submission->mentee_form_path) }}. Leave blank to keep it.</span>@endif
                     </div>
+                    @foreach([
+                        'completion_certificate' => ['Certificate of Completion', 'completion_certificate_path'],
+                        'english_critic_certificate' => ['English Critic Certificate', 'english_critic_certificate_path'],
+                        'technical_critic_certificate' => ['Technical Critic Certificate', 'technical_critic_certificate_path'],
+                    ] as $field => [$label, $pathColumn])
+                        <div class="lt-field">
+                            <label for="{{ $field }}" class="lt-label">{{ $label }} (PDF)</label>
+                            <input id="{{ $field }}" name="{{ $field }}" type="file" accept=".pdf,application/pdf" class="lt-input" @required(!$submission)>
+                            @if($submission && $submission->{$pathColumn})
+                                <span class="lt-hint">Current file: {{ basename($submission->{$pathColumn}) }}. Leave blank to keep it.</span>
+                            @elseif($submission)
+                                <span class="lt-hint">No file is currently saved. Upload this certificate to include it.</span>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
             </section>
 

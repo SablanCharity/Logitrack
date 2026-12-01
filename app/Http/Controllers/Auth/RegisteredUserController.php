@@ -48,7 +48,7 @@ class RegisteredUserController extends Controller
         $value = trim(preg_replace('/\s+/u', ' ', $value));
 
         // Letters only, allowing spaces, apostrophes and hyphens.
-        if (!preg_match("/\A\p{L}+(?:[ '-]\p{L}+)*\z/u", $value)) {
+        if (! preg_match("/\A\p{L}+(?:[ '-]\p{L}+)*\z/u", $value)) {
             return false;
         }
 
@@ -117,7 +117,6 @@ class RegisteredUserController extends Controller
 
         return true;
     }
-
 
     /**
      * Check student number and email availability for the registration form.
@@ -329,7 +328,7 @@ class RegisteredUserController extends Controller
             'password' => $pendingRegistration['password'],
             'role' => 'student',
             'program' => $studentMasterlistRecord->program,
-            'is_approved' => false,
+            'is_approved' => true,
         ]);
         $user->forceFill(['email_verified_at' => now()])->save();
 

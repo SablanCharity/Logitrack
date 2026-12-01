@@ -4,10 +4,14 @@
    Everything is opt-in through data-* attributes, so Blade logic is untouched.
    ========================================================================== */
 
+import Quill from 'quill';
+import 'quill/dist/quill.snow.css';
+
 (function () {
     'use strict';
 
     document.addEventListener('DOMContentLoaded', function () {
+        initRichTextEditors();
         initCharCounters();
         initSubmitGuard();
         initDismissibleAlerts();
@@ -25,6 +29,49 @@
         initPasswordMatch();
         initDialogs();
     });
+
+    function initRichTextEditors() {
+        document.querySelectorAll('[data-rich-text-editor]').forEach(function (container) {
+            var input = document.getElementById(container.dataset.input);
+            if (!input) return;
+
+            var errorMessage = container.parentElement.querySelector('[data-rich-text-error]');
+            var quill = new Quill(container, {
+                theme: 'snow',
+                formats: ['bold', 'italic', 'underline'],
+                modules: {
+                    toolbar: [['bold', 'italic', 'underline']]
+                }
+            });
+            quill.root.setAttribute('role', 'textbox');
+            quill.root.setAttribute('aria-multiline', 'true');
+            quill.root.setAttribute('aria-label', input.dataset.label || 'Rich text field');
+
+            if (container.dataset.initialHtml) {
+                quill.clipboard.dangerouslyPasteHTML(container.dataset.initialHtml);
+            }
+
+            var syncEditor = function () {
+                input.value = quill.root.innerHTML;
+                if (errorMessage) errorMessage.hidden = Boolean(quill.getText().trim());
+            };
+
+            quill.on('text-change', syncEditor);
+            syncEditor();
+
+            var form = container.closest('form');
+            if (form) {
+                form.addEventListener('submit', function (event) {
+                    syncEditor();
+                    if (!quill.getText().trim()) {
+                        event.preventDefault();
+                        container.querySelector('.ql-editor').focus();
+                        if (errorMessage) errorMessage.hidden = false;
+                    }
+                });
+            }
+        });
+    }
 
     /* ---- 13. Open / close a <dialog> -----------------------------------
        <button type="button" data-open-dialog="#my-dialog">Open</button>

@@ -196,112 +196,6 @@ body.lt-body {
     margin-bottom: 18px;
 }
 
-.lt-classroom-option {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-}
-
-.lt-classroom-option .lt-card__head {
-    width: 100%;
-    margin-bottom: 0;
-}
-
-.lt-classroom-option p {
-    color: var(--text-muted);
-    margin: 0;
-}
-
-.lt-member-popover {
-    position: relative;
-    display: inline-block;
-}
-
-.lt-member-count {
-    border: 0;
-    border-bottom: 1px dashed var(--navy);
-    background: transparent;
-    color: var(--navy);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-    padding: 2px 4px;
-}
-
-.lt-member-count:focus-visible {
-    outline: 3px solid var(--gold);
-    outline-offset: 2px;
-}
-
-.lt-member-popover__panel {
-    position: absolute;
-    z-index: 5;
-    top: calc(100% + 8px);
-    left: 50%;
-    min-width: 190px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
-    color: var(--text);
-    opacity: 0;
-    pointer-events: none;
-    transform: translate(-50%, -4px);
-    transition: opacity .15s, transform .15s;
-}
-
-.lt-member-popover:hover .lt-member-popover__panel,
-.lt-member-popover:focus-within .lt-member-popover__panel {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translate(-50%, 0);
-}
-
-.lt-member-popover__panel strong {
-    display: block;
-    margin-bottom: 6px;
-}
-
-.lt-member-popover__panel ul {
-    display: grid;
-    gap: 4px;
-    margin: 0;
-    padding-left: 18px;
-    text-align: left;
-}
-
-.lt-member-leader {
-    color: var(--gold-dark);
-    font-size: .78rem;
-    font-weight: 600;
-}
-
-/* ---------- Info chips (classroom / group) ---------- */
-.lt-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
-
-.lt-chip {
-    display: inline-flex;
-    flex-direction: column;
-    padding: 10px 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--gold);
-    border-radius: var(--radius-sm);
-    min-width: 170px;
-}
-
-.lt-chip__label {
-    font-size: .72rem;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    font-weight: 500;
-}
-
-.lt-chip__value { font-weight: 600; color: var(--navy); }
-
 /* ---------- Alerts ---------- */
 .lt-alert {
     display: flex;
@@ -1756,13 +1650,43 @@ html { scroll-behavior: smooth; }
     .lt-nav__tag { display: none; }
     .lt-container { padding: 24px 16px 56px; }
     .lt-card { padding: 20px; }
-    .lt-chip { min-width: 0; flex: 1 1 100%; }
     .lt-pending__body { padding: 24px 22px 30px; }
     .lt-form__actions .lt-btn { flex: 1 1 100%; }
     .lt-inline-form .lt-btn { flex: 1 1 100%; }
     .lt-table th,
     .lt-table td { padding: 12px 14px; }
 }
+
+.rich-text-editor .ql-toolbar.ql-snow,
+.rich-text-editor .ql-container.ql-snow {
+    border-color: var(--border);
+}
+
+.rich-text-editor .ql-toolbar.ql-snow {
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: #fff;
+}
+
+.rich-text-editor .ql-container.ql-snow {
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+    background: var(--surface-alt);
+    font-family: inherit;
+    font-size: 1rem;
+    color: var(--navy);
+}
+
+.rich-text-editor .ql-editor { min-height: 64px; }
+.rich-text-editor--abstract .ql-editor { min-height: 180px; }
+.rich-text-editor .ql-editor.ql-blank::before { color: #98a0bd; font-style: normal; }
+.rich-text-editor:focus-within .ql-toolbar.ql-snow,
+.rich-text-editor:focus-within .ql-container.ql-snow { border-color: var(--navy); }
+
+.rich-text-error { display: block; color: var(--danger); font-size: .85rem; }
+.rich-text-inline p { display: inline; margin: 0; }
+.rich-text-inline p + p::before { content: ' '; }
+.rich-text-clamp { max-height: 8.5em; overflow: hidden; }
+.rich-text-clamp > :first-child { margin-top: 0; }
+.rich-text-clamp > :last-child { margin-bottom: 0; }
 
 /* ---------- Repository ---------- */
 .lt-repo-search { margin-bottom: 26px; }

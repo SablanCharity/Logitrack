@@ -2,31 +2,31 @@
 
 namespace App\Mail;
 
-use App\Models\CapstoneProject;
+use App\Models\StudentCapstoneFileAccessRequest;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-class CapstoneProjectReturned extends Mailable
+class StudentCapstoneFileAccessDecision extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public CapstoneProject $capstone) {}
+    public function __construct(public StudentCapstoneFileAccessRequest $accessRequest) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Capstone returned for correction: '.$this->capstone->title,
+            subject: 'File access request '.ucfirst($this->accessRequest->status),
         );
     }
 
     public function content(): Content
     {
         return new Content(
-            view: 'emails.capstone-project-returned',
-            with: ['capstone' => $this->capstone],
+            view: 'emails.student-capstone-file-access-decision',
+            with: ['accessRequest' => $this->accessRequest],
         );
     }
 }

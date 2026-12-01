@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ArchivedCapstone;
+use App\Models\StudentCapstoneSubmission;
 use App\Models\User;
 use App\Services\Ocr\MetadataExtractionService;
 use App\Services\Ocr\TesseractService;
@@ -129,6 +130,28 @@ class ArchivedCapstoneReviewTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_format_archived_metadata_and_unsafe_markup_is_removed(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $archivedCapstone = ArchivedCapstone::create([
+            'title' => 'OCR Title',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('ocr.update', $archivedCapstone), [
+                'title' => '<p><strong>Library</strong> System<script>alert(1)</script></p>',
+                'abstract' => '<p>A <em>digital</em> library system.</p>',
+            ])
+            ->assertRedirect(route('ocr.review', $archivedCapstone));
+
+        $saved = $archivedCapstone->fresh();
+
+        $this->assertStringContainsString('<strong>Library</strong>', $saved->title);
+        $this->assertStringNotContainsString('<script', $saved->title);
+        $this->assertSame('A digital library system.', \App\Support\RichText::plainText($saved->abstract));
+    }
+
     public function test_admin_approval_marks_archived_capstone_as_repository_approved(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -163,6 +186,44 @@ class ArchivedCapstoneReviewTest extends TestCase
             'abstract' => 'A study about repository duplication.',
             'program' => 'bsit',
             'publication_date' => '2022-06-01',
+            'status' => 'reviewed',
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('ocr.approve', $duplicate))
+            ->assertRedirect(route('ocr.review', $duplicate))
+            ->assertSessionHas(
+                'error',
+                'This capstone duplicates a study already published in the repository. It cannot be approved.'
+            );
+
+        $this->assertDatabaseHas('archived_capstones', [
+            'id' => $duplicate->id,
+            'status' => 'reviewed',
+            'approved_by' => null,
+        ]);
+    }
+
+    public function test_admin_cannot_approve_an_archived_duplicate_of_a_published_student_submission(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $submitter = User::factory()->create(['program' => 'BSIT']);
+        StudentCapstoneSubmission::create([
+            'submitted_by' => $submitter->id,
+            'title' => 'Published Student Study',
+            'abstract' => 'A study about repository duplication.',
+            'submitted_date' => '2022-06-01',
+            'study_path' => 'student/study.pdf',
+            'manual_path' => 'student/manual.pdf',
+            'system_path' => 'student/system.zip',
+            'mentee_form_path' => 'student/mentee.pdf',
+            'status' => 'approved',
+        ]);
+        $duplicate = ArchivedCapstone::create([
+            'title' => ' published   student study ',
+            'abstract' => 'A study about repository duplication.',
+            'program' => 'bsit',
+            'publication_date' => 'June 2022',
             'status' => 'reviewed',
         ]);
 

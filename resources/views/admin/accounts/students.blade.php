@@ -12,7 +12,7 @@
         <div class="lt-page-head">
             <span class="lt-eyebrow">Admin &middot; Account Management</span>
             <h1>Student Accounts</h1>
-            <p class="lt-page-head__sub">View student details, advisers, and account status.</p>
+            <p class="lt-page-head__sub">View student details and account status.</p>
         </div>
         @if(session('success'))
             <div class="lt-alert lt-alert--success" role="status"><span class="lt-alert__icon">&#10003;</span><div>{{ session('success') }}</div></div>
@@ -32,7 +32,6 @@
                     <thead><tr><th>Name</th><th>Email</th><th>Program</th><th>Status</th><th>Action</th></tr></thead>
                     <tbody>
                         @forelse($students as $student)
-                            @php($membership = $student->classroomMemberships->first())
                             <tr>
                                 <td>{{ $student->first_name }} {{ $student->last_name }}</td>
                                 <td>{{ $student->email }}</td>

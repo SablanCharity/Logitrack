@@ -1,14 +1,10 @@
 <?php
 
 use App\Http\Controllers\AdminAccountController;
+use App\Http\Controllers\AdminNotificationController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\ArchivedCapstoneController;
-use App\Http\Controllers\CapstoneAuditController;
-use App\Http\Controllers\CapstoneProjectController;
-use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\GroupCapstoneSubmissionController;
-use App\Http\Controllers\GroupRoomController;
-use App\Http\Controllers\InstructorController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RepositoryController;
 use App\Http\Controllers\SimilarityController;
@@ -39,24 +35,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     /* Student Routes */
-    Route::get('/student/pending', function () {
-        if (auth()->check() && auth()->user()->is_approved) {
-            return redirect()->route('dashboard');
-        }
-
-        return view('student.pending');
-    })->name('student.pending');
-
-    Route::get('/student/classroom-redirect', function () {
-        return redirect()->route('student.submissions.create');
-    })->name('student.classroom.redirect');
-
-    Route::get('/student/classrooms/{classroomId}/groups', [GroupRoomController::class, 'index'])->name('student.group-rooms.index');
-    Route::get('/student/classrooms/{classroomId}/groups/create', [GroupRoomController::class, 'create'])->name('student.group-rooms.create');
-    Route::post('/student/classrooms/{classroomId}/groups', [GroupRoomController::class, 'store'])->name('student.group-rooms.store');
-    Route::get('/student/group-rooms/{groupRoomId}', [GroupRoomController::class, 'show'])->name('student.group-room.show');
-    Route::post('/student/group-rooms/{groupRoomId}/members', [GroupRoomController::class, 'addMember'])->name('student.group-room.add-member');
-
     Route::get('/student/submissions/create', [StudentCapstoneSubmissionController::class, 'create'])
         ->middleware('student.role')
         ->name('student.submissions.create');
@@ -75,43 +53,16 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/admin/group-submissions', [GroupCapstoneSubmissionController::class, 'index'])
         ->middleware('admin')
         ->name('admin.group-submissions.index');
-    Route::patch('/admin/group-submissions/submission-window', [CapstoneProjectController::class, 'updateSubmissionWindow'])
+    Route::patch('/admin/group-submissions/submission-window', [GroupCapstoneSubmissionController::class, 'updateSubmissionWindow'])
         ->middleware('admin')
         ->name('admin.group-submissions.submission-window');
-
-    /* Student Capstone Routes */
-    Route::get('/student/group-rooms/{groupRoomId}/capstone/create', [CapstoneProjectController::class, 'create'])->name('student.capstone.create');
-    Route::post('/student/group-rooms/{groupRoomId}/capstone', [CapstoneProjectController::class, 'store'])->name('student.capstone.store');
-    Route::get('/student/group-rooms/{groupRoomId}/capstone/edit', [CapstoneProjectController::class, 'edit'])->name('student.capstone.edit');
-    Route::put('/student/group-rooms/{groupRoomId}/capstone', [CapstoneProjectController::class, 'update'])->name('student.capstone.update');
-
-    /* Instructor Routes */
-    Route::get('/instructor/students', [InstructorController::class, 'students'])->name('instructor.students');
-    Route::post('/instructor/students/{studentId}/approve', [InstructorController::class, 'approveStudent'])->name('instructor.students.approve');
-    Route::get('/instructor/classrooms', [ClassroomController::class, 'index'])->name('instructor.classrooms');
-    Route::get('/instructor/classrooms/create', [ClassroomController::class, 'create'])->name('instructor.classrooms.create');
-    Route::post('/instructor/classrooms', [ClassroomController::class, 'store'])->name('instructor.classrooms.store');
-    Route::get('/instructor/classrooms/{classroomId}', [ClassroomController::class, 'show'])->name('instructor.classroom.show');
-    Route::get('/instructor/classrooms/{classroomId}/students', [ClassroomController::class, 'students'])->name('instructor.classroom.students');
-    Route::get('/instructor/classrooms/{classroomId}/group-rooms', [ClassroomController::class, 'groupRooms'])->name('instructor.classroom.group-rooms');
-    /* Instructor Capstone Review */
-    Route::get('/instructor/capstones', [CapstoneProjectController::class, 'instructorIndex'])->name('instructor.capstones');
-    Route::get('/instructor/capstones/{capstoneId}', [CapstoneProjectController::class, 'instructorReview'])->name('instructor.capstone.review');
-    Route::patch('/instructor/capstones/{capstoneId}/verify', [CapstoneProjectController::class, 'instructorVerify'])->name('instructor.capstone.verify');
-    Route::patch('/instructor/capstones/{capstoneId}/return', [CapstoneProjectController::class, 'instructorReturn'])->name('instructor.capstone.return');
-
-    /* Admin Capstone Review and Account Management */
-    Route::middleware('admin.review')->group(function () {
-        Route::get('/admin/capstones', [CapstoneProjectController::class, 'adminIndex'])->name('admin.capstones');
-        Route::get('/admin/capstones/{capstoneId}', [CapstoneProjectController::class, 'adminReview'])->name('admin.capstone.review');
-    });
+    Route::patch('/admin/group-submissions/submission-window/toggle', [GroupCapstoneSubmissionController::class, 'toggleSubmissionWindow'])
+        ->middleware('admin')
+        ->name('admin.group-submissions.toggle-submission-window');
 
     Route::middleware('admin')->group(function () {
-        Route::patch('/admin/capstones/submission-window', [CapstoneProjectController::class, 'toggleSubmissionWindow'])->name('admin.capstones.submission-window');
-        Route::patch('/admin/capstones/{capstoneId}/approve', [CapstoneProjectController::class, 'adminApprove'])->name('admin.capstone.approve');
-        Route::patch('/admin/capstones/{capstoneId}/return', [CapstoneProjectController::class, 'adminReturn'])->name('admin.capstone.return');
-        Route::patch('/admin/repository/{capstoneId}/best', [CapstoneProjectController::class, 'setBestStudy'])
-            ->name('admin.capstone.set-best');
+        Route::patch('/admin/repository/{capstoneId}/best', [RepositoryController::class, 'setBestStudy'])
+            ->name('admin.repository.set-best');
         Route::get('/admin/repository/{capstoneId}/edit', [RepositoryController::class, 'edit'])->name('admin.repository.edit');
         Route::put('/admin/repository/{capstoneId}', [RepositoryController::class, 'update'])->name('admin.repository.update');
         Route::delete('/admin/repository/{capstoneId}', [RepositoryController::class, 'destroy'])->name('admin.repository.destroy');
@@ -126,51 +77,47 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::put('/admin/accounts/{user}', [AdminAccountController::class, 'update'])->name('admin.accounts.update');
         Route::patch('/admin/accounts/{user}/toggle-active', [AdminAccountController::class, 'toggleActive'])->name('admin.accounts.toggle-active');
         Route::delete('/admin/accounts/{user}', [AdminAccountController::class, 'destroy'])->name('admin.accounts.destroy');
-        Route::get('/admin/capstone-audits', [CapstoneAuditController::class, 'index'])->name('admin.capstone-audits');
     });
 
-        /*
-        |--------------------------------------------------------------------------
-        | Announcement Management
-        |--------------------------------------------------------------------------
-        */
+    /*
+    |--------------------------------------------------------------------------
+    | Announcement Management
+    |--------------------------------------------------------------------------
+    */
 
-        
-/*
-|--------------------------------------------------------------------------
-| Announcement Management
-|--------------------------------------------------------------------------
-*/
+    /*
+    |--------------------------------------------------------------------------
+    | Announcement Management
+    |--------------------------------------------------------------------------
+    */
 
-Route::middleware('admin')->group(function () {
+    Route::middleware('admin')->group(function () {
 
-    Route::get('/admin/announcements',
-        [AnnouncementController::class, 'index']
-    )->name('admin.announcements.index');
+        Route::get('/admin/announcements',
+            [AnnouncementController::class, 'index']
+        )->name('admin.announcements.index');
 
-    Route::get('/admin/announcements/create',
-        [AnnouncementController::class, 'create']
-    )->name('admin.announcements.create');
+        Route::get('/admin/announcements/create',
+            [AnnouncementController::class, 'create']
+        )->name('admin.announcements.create');
 
-    Route::post('/admin/announcements',
-        [AnnouncementController::class, 'store']
-    )->name('admin.announcements.store');
+        Route::post('/admin/announcements',
+            [AnnouncementController::class, 'store']
+        )->name('admin.announcements.store');
 
-    Route::get('/admin/announcements/{announcement}/edit',
-        [AnnouncementController::class, 'edit']
-    )->name('admin.announcements.edit');
+        Route::get('/admin/announcements/{announcement}/edit',
+            [AnnouncementController::class, 'edit']
+        )->name('admin.announcements.edit');
 
-    Route::put('/admin/announcements/{announcement}',
-        [AnnouncementController::class, 'update']
-    )->name('admin.announcements.update');
+        Route::put('/admin/announcements/{announcement}',
+            [AnnouncementController::class, 'update']
+        )->name('admin.announcements.update');
 
-    Route::delete('/admin/announcements/{announcement}',
-        [AnnouncementController::class, 'destroy']
-    )->name('admin.announcements.destroy');
+        Route::delete('/admin/announcements/{announcement}',
+            [AnnouncementController::class, 'destroy']
+        )->name('admin.announcements.destroy');
 
-});
-
-
+    });
 
     Route::middleware('instructor')->group(function () {
         Route::get('/instructor/student-submissions', [StudentCapstoneSubmissionController::class, 'instructorIndex'])
@@ -179,19 +126,30 @@ Route::middleware('admin')->group(function () {
             ->name('instructor.student-submissions.show');
         Route::get('/instructor/student-submissions/{submission}/files/{file}/preview', [StudentCapstoneSubmissionController::class, 'preview'])
             ->name('instructor.student-submissions.preview');
+        Route::post('/instructor/student-submissions/{submission}/file-access-requests', [StudentCapstoneSubmissionController::class, 'requestFileAccess'])
+            ->name('instructor.student-submissions.file-access-requests.store');
     });
     Route::middleware('admin')->group(function () {
+        Route::get('/admin/notifications', [AdminNotificationController::class, 'index'])
+            ->name('admin.notifications.index');
+        Route::patch('/admin/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
+            ->name('admin.notifications.read');
+        Route::patch('/admin/notifications/read-all', [AdminNotificationController::class, 'markAllRead'])
+            ->name('admin.notifications.read-all');
+
         Route::get('/admin/student-submissions', [StudentCapstoneSubmissionController::class, 'adminIndex'])
             ->name('admin.student-submissions.index');
         Route::get('/admin/student-submissions/{submission}', [StudentCapstoneSubmissionController::class, 'show'])
             ->name('admin.student-submissions.show');
         Route::get('/admin/student-submissions/{submission}/files/{file}/preview', [StudentCapstoneSubmissionController::class, 'preview'])
             ->name('admin.student-submissions.preview');
+        Route::patch('/admin/student-submissions/{submission}/file-access-requests/{accessRequest}', [StudentCapstoneSubmissionController::class, 'decideFileAccessRequest'])
+            ->name('admin.student-submissions.file-access-requests.update');
         Route::patch('/admin/student-submissions/{submission}/return', [StudentCapstoneSubmissionController::class, 'returnSubmission'])
             ->name('admin.student-submissions.return');
         Route::patch('/admin/student-submissions/{submission}/add-to-repository', [StudentCapstoneSubmissionController::class, 'addToRepository'])
             ->name('admin.student-submissions.add-to-repository');
-    
+
     });
 
     /* Repository */

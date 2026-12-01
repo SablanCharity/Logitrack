@@ -3,8 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use App\Models\Classroom;
-use App\Models\ClassroomMember;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -25,7 +23,7 @@ class DatabaseSeeder extends Seeder
         );
 
         // INSTRUCTOR
-        $instructor = User::updateOrCreate(
+        User::updateOrCreate(
             ['email' => 'instructor@test.com'],
             [
                 'first_name' => 'Maria',
@@ -37,7 +35,7 @@ class DatabaseSeeder extends Seeder
         );
 
         // STUDENT
-        $student = User::updateOrCreate(
+        User::updateOrCreate(
             ['email' => 'student@test.com'],
             [
                 'first_name' => 'Juan',
@@ -50,24 +48,5 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // CLASSROOM
-        $classroom = Classroom::updateOrCreate(
-            ['class_code' => 'TEST-2026'],
-            [
-                'instructor_id' => $instructor->id,
-                'classroom_name' => 'BSIT 4-1 Sample Class',
-            ]
-        );
-
-        // STUDENT CLASSROOM MEMBERSHIP
-        ClassroomMember::updateOrCreate(
-            [
-                'classroom_id' => $classroom->id,
-                'user_id' => $student->id,
-            ],
-            [
-                'status' => 'approved',
-            ]
-        );
     }
 }

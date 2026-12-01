@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CapstoneSubmissionWindow;
 use App\Models\GroupCapstoneMember;
 use App\Models\GroupCapstoneSubmission;
-use App\Models\CapstoneSubmissionWindow;
 use App\Models\StudentCapstoneSubmission;
 use App\Models\StudentMasterlistRecord;
 use App\Models\User;
@@ -12,6 +12,7 @@ use App\Rules\ValidZipFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class GroupCapstoneSubmissionController extends Controller
@@ -69,33 +70,52 @@ class GroupCapstoneSubmissionController extends Controller
         }
 
         $directory = 'group-capstone-submissions/'.auth()->id();
-        DB::transaction(function () use ($validated, $masterlist, $contentHash, $directory): void {
-            $submission = GroupCapstoneSubmission::create([
-                'submitted_by' => auth()->id(),
-                'program' => $validated['program'],
-                'title' => $validated['title'],
-                'abstract' => $validated['abstract'],
-                'adviser' => $validated['adviser'],
-                'submitted_date' => $validated['submitted_date'],
-                'study_path' => $validated['study']->store($directory, 'local'),
-                'system_path' => $validated['system']->store($directory, 'local'),
-                'document_path' => $validated['document']->store($directory, 'local'),
-                'mentee_form_path' => $validated['mentee_form']->store($directory, 'local'),
-                'content_hash' => $contentHash,
-                'status' => 'pending',
-            ]);
+        $storedPaths = [];
 
-            $masterlist->each(function (StudentMasterlistRecord $student) use ($submission): void {
-                $user = User::where('student_number', $student->student_number)->first();
+        try {
+            DB::transaction(function () use ($validated, $masterlist, $contentHash, $directory, &$storedPaths): void {
+                $studyPath = $validated['study']->store($directory, 'private');
+                $storedPaths[] = $studyPath;
+                $systemPath = $validated['system']->store($directory, 'private');
+                $storedPaths[] = $systemPath;
+                $documentPath = $validated['document']->store($directory, 'private');
+                $storedPaths[] = $documentPath;
+                $menteeFormPath = $validated['mentee_form']->store($directory, 'private');
+                $storedPaths[] = $menteeFormPath;
 
-                GroupCapstoneMember::create([
-                    'group_capstone_submission_id' => $submission->id,
-                    'student_id' => $user?->id,
-                    'student_masterlist_record_id' => $student->id,
-                    'is_leader' => $user?->is(auth()->user()) ?? false,
+                $submission = GroupCapstoneSubmission::create([
+                    'submitted_by' => auth()->id(),
+                    'program' => $validated['program'],
+                    'title' => $validated['title'],
+                    'abstract' => $validated['abstract'],
+                    'adviser' => $validated['adviser'],
+                    'submitted_date' => $validated['submitted_date'],
+                    'study_path' => $studyPath,
+                    'system_path' => $systemPath,
+                    'document_path' => $documentPath,
+                    'mentee_form_path' => $menteeFormPath,
+                    'content_hash' => $contentHash,
+                    'status' => 'pending',
                 ]);
+
+                $masterlist->each(function (StudentMasterlistRecord $student) use ($submission): void {
+                    $user = User::where('student_number', $student->student_number)->first();
+
+                    GroupCapstoneMember::create([
+                        'group_capstone_submission_id' => $submission->id,
+                        'student_id' => $user?->id,
+                        'student_masterlist_record_id' => $student->id,
+                        'is_leader' => $user?->is(auth()->user()) ?? false,
+                    ]);
+                });
             });
-        });
+        } catch (\Throwable $exception) {
+            if ($storedPaths !== []) {
+                Storage::disk('private')->delete($storedPaths);
+            }
+
+            throw $exception;
+        }
 
         return redirect()->route('student.group-submissions.create')
             ->with('success', 'Submitted capstone and group members saved successfully.');
@@ -154,6 +174,40 @@ class GroupCapstoneSubmissionController extends Controller
             'program' => $program,
             'submissionWindow' => CapstoneSubmissionWindow::current(),
         ]);
+    }
+
+    public function updateSubmissionWindow(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'deadline_on' => ['required', 'date_format:Y-m-d'],
+        ]);
+
+        $window = CapstoneSubmissionWindow::current();
+        $window->update([
+            'deadline_on' => $validated['deadline_on'],
+            'is_open' => $window->isCurrentlyOpen(),
+        ]);
+
+        return back()->with('success', 'Submission deadline saved as '.$validated['deadline_on'].'. Open submissions when you are ready to accept student work.');
+    }
+
+    public function toggleSubmissionWindow(): RedirectResponse
+    {
+        $window = CapstoneSubmissionWindow::current();
+
+        if ($window->isCurrentlyOpen()) {
+            $window->update(['is_open' => false]);
+
+            return back()->with('success', 'Capstone submissions are now closed.');
+        }
+
+        if ($window->deadline_on === null || $window->deadline_on->toDateString() < now()->toDateString()) {
+            return back()->with('error', 'Set a due date of today or later before opening capstone submissions.');
+        }
+
+        $window->update(['is_open' => true]);
+
+        return back()->with('success', 'Capstone submissions are now open until '.$window->deadline_on->format('M d, Y').'.');
     }
 
     private function ensureAdmin(): void

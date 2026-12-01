@@ -3,9 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\ArchivedCapstone;
-use App\Models\CapstoneProject;
-use App\Models\Classroom;
-use App\Models\GroupRoom;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -20,7 +17,7 @@ class RepositoryDashboardTest extends TestCase
         $user = User::factory()->create(['role' => 'student']);
         $bestStudy = $this->createStudy('Best Study', isBest: true);
         $mostViewedStudy = $this->createStudy('Most Viewed Study', viewsCount: 12);
-        $this->createStudy('Unapproved Study', viewsCount: 50, status: 'submitted');
+        $this->createStudy('Unapproved Study', viewsCount: 50, status: 'pending');
 
         $response = $this->actingAs($user)->get(route('dashboard'));
 
@@ -41,12 +38,12 @@ class RepositoryDashboardTest extends TestCase
 
         $this->assertStringContainsString('href="'.e(route('repository.show', [
             'capstoneId' => $bestStudy->id,
-            'type' => 'modern',
+            'type' => 'old',
             'return_to' => 'dashboard',
         ])).'"', $dashboardStats);
         $this->assertStringContainsString('href="'.e(route('repository.show', [
             'capstoneId' => $mostViewedStudy->id,
-            'type' => 'modern',
+            'type' => 'old',
             'return_to' => 'dashboard',
         ])).'"', $dashboardStats);
     }
@@ -59,7 +56,7 @@ class RepositoryDashboardTest extends TestCase
         $middleStudy = $this->createStudy('Middle Recent Study');
         $newerStudy = $this->createStudy('Newer Recent Study');
         $newestStudy = $this->createStudy('Newest Recent Study');
-        $unapprovedStudy = $this->createStudy('Unapproved Recent Study', status: 'submitted');
+        $unapprovedStudy = $this->createStudy('Unapproved Recent Study', status: 'pending');
 
         foreach ([
             [$oldestStudy, 5],
@@ -108,40 +105,30 @@ class RepositoryDashboardTest extends TestCase
         $this->assertStringContainsString(
             'href="'.e(route('repository.show', [
                 'capstoneId' => $newestStudy->id,
-                'type' => 'modern',
+                'type' => 'old',
                 'return_to' => 'dashboard',
             ])).'"',
             $recentSection,
         );
     }
 
-    public function test_ojt_can_access_dashboard_repository_and_capstone_reviewer_pages(): void
+    public function test_ojt_can_access_repository_but_legacy_capstone_review_routes_are_removed(): void
     {
         $ojt = User::factory()->create(['role' => 'ojt']);
-        $study = $this->createStudy('Study Awaiting Review', status: 'instructor_verified');
 
         $this->actingAs($ojt)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Dashboard')
-            ->assertSee('Repository')
-            ->assertSee('Capstone Review');
+            ->assertSee('Repository');
 
         $this->actingAs($ojt)
             ->get(route('repository.index'))
             ->assertOk();
 
         $this->actingAs($ojt)
-            ->get(route('admin.capstones'))
-            ->assertOk()
-            ->assertSee('Capstone Approval');
-
-        $this->actingAs($ojt)
-            ->get(route('admin.capstone.review', ['capstoneId' => $study->id]))
-            ->assertOk()
-            ->assertSee('Admin Review')
-            ->assertDontSee('Approve for Repository')
-            ->assertDontSee('Return for Correction');
+            ->get('/admin/capstones')
+            ->assertNotFound();
     }
 
     public function test_dashboard_search_hides_overview_and_shows_five_results_per_page(): void
@@ -181,15 +168,15 @@ class RepositoryDashboardTest extends TestCase
 
         $response = $this->actingAs($admin)
             ->from(route('repository.index'))
-            ->patch(route('admin.capstone.set-best', ['capstoneId' => $newBest->id]));
+            ->patch(route('admin.repository.set-best', ['capstoneId' => $newBest->id]));
 
         $response->assertRedirect(route('repository.index'))
             ->assertSessionHas('success', 'Best capstone study updated.');
-        $this->assertDatabaseHas('capstone_projects', [
+        $this->assertDatabaseHas('archived_capstones', [
             'id' => $previousBest->id,
             'is_best' => false,
         ]);
-        $this->assertDatabaseHas('capstone_projects', [
+        $this->assertDatabaseHas('archived_capstones', [
             'id' => $newBest->id,
             'is_best' => true,
         ]);
@@ -209,7 +196,8 @@ class RepositoryDashboardTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->patch(route('admin.capstone.set-best', [
+            ->from(route('repository.index'))
+            ->patch(route('admin.repository.set-best', [
                 'capstoneId' => $bestStudy->id,
                 'type' => 'old',
             ]))
@@ -235,18 +223,17 @@ class RepositoryDashboardTest extends TestCase
         $study = $this->createStudy('Approved Study');
 
         $this->actingAs($student)
-            ->patch(route('admin.capstone.set-best', ['capstoneId' => $study->id]))
+            ->patch(route('admin.repository.set-best', ['capstoneId' => $study->id]))
             ->assertForbidden();
     }
 
-    public function test_ojt_cannot_approve_capstones(): void
+    public function test_legacy_capstone_approval_route_is_removed(): void
     {
         $ojt = User::factory()->create(['role' => 'ojt']);
-        $study = $this->createStudy('Study Awaiting Review', status: 'instructor_verified');
 
         $this->actingAs($ojt)
-            ->patch(route('admin.capstone.approve', ['capstoneId' => $study->id]))
-            ->assertForbidden();
+            ->patch('/admin/capstones/1/approve')
+            ->assertNotFound();
     }
 
     public function test_opening_approved_study_increments_its_view_count(): void
@@ -258,7 +245,7 @@ class RepositoryDashboardTest extends TestCase
 
         $response->assertOk()
             ->assertViewHas('backUrl', route('repository.index'));
-        $this->assertDatabaseHas('capstone_projects', [
+        $this->assertDatabaseHas('archived_capstones', [
             'id' => $study->id,
             'views_count' => 1,
         ]);
@@ -316,7 +303,7 @@ class RepositoryDashboardTest extends TestCase
 
         $response = $this->actingAs($instructor)->get(route('instructor.repository.show', [
             'capstoneId' => $study->id,
-            'type' => 'modern',
+            'type' => 'old',
             'return_to' => 'instructor_repository',
             'search' => 'Instructor Search',
             'year' => now()->year,
@@ -335,34 +322,19 @@ class RepositoryDashboardTest extends TestCase
         string $title,
         bool $isBest = false,
         int $viewsCount = 0,
-        string $status = 'admin_approved'
-    ): CapstoneProject {
-        $instructor = User::factory()->create([
-            'role' => 'instructor',
-            'is_approved' => true,
-        ]);
-        $classroom = Classroom::create([
-            'instructor_id' => $instructor->id,
-            'classroom_name' => 'Capstone Class',
-            'class_code' => fake()->unique()->lexify('??????'),
-        ]);
-        $groupRoom = GroupRoom::create([
-            'classroom_id' => $classroom->id,
-            'group_name' => 'Study Group',
-        ]);
-
-        return CapstoneProject::create([
-            'group_room_id' => $groupRoom->id,
+        string $status = 'approved'
+    ): ArchivedCapstone {
+        return ArchivedCapstone::create([
             'title' => $title,
             'abstract' => 'An approved capstone study abstract.',
+            'authors' => ['Test Student'],
+            'adviser' => 'Test Instructor',
             'program' => 'BSIT',
-            'status' => $status,
+            'status' => in_array($status, ['approved', 'admin_approved'], true) ? 'approved' : 'pending',
             'approved_at' => now(),
             'publication_date' => now()->toDateString(),
             'is_best' => $isBest,
             'views_count' => $viewsCount,
-            'verified_by' => $status === 'instructor_verified' ? $instructor->id : null,
-            'verified_at' => $status === 'instructor_verified' ? now() : null,
         ]);
     }
 }

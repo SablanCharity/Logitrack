@@ -30,8 +30,8 @@
                     <label class="lt-label" for="program">Program</label>
                     <select class="lt-select" id="program" name="program" required>
                         <option value="">Select program</option>
-                        <option value="BSCS" @selected(old('program') === 'BSCS')>Computer Science (CS)</option>
-                        <option value="BSIT" @selected(old('program') === 'BSIT')>Information Technology (IT)</option>
+                        <option value="BSCS" @selected(old('program') === 'BSCS')>Bachelor of Science in Computer Science</option>
+                        <option value="BSIT" @selected(old('program') === 'BSIT')>Bachelor of Science in Information Technology</option>
                     </select>
                 </div>
                 <div class="lt-field"><label class="lt-label" for="title">Capstone Title</label><input class="lt-input" id="title" name="title" value="{{ old('title') }}" required></div>

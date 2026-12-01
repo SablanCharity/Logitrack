@@ -4,8 +4,6 @@ namespace Tests\Feature;
 
 use App\Mail\StaffAccountCreated;
 use App\Models\ArchivedCapstone;
-use App\Models\Classroom;
-use App\Models\ClassroomMember;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -129,10 +127,9 @@ class AdminAccountTest extends TestCase
         $this->assertNotNull($staff->fresh()->deleted_at);
     }
 
-    public function test_admin_can_view_students_with_their_adviser_and_disable_them(): void
+    public function test_admin_can_view_students_and_disable_them(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $instructor = User::factory()->create(['role' => 'instructor']);
         $student = User::factory()->create([
             'role' => 'student',
             'is_approved' => true,
@@ -140,17 +137,6 @@ class AdminAccountTest extends TestCase
             'program' => 'BSCS',
             'year_section' => '4A',
         ]);
-        $classroom = Classroom::create([
-            'instructor_id' => $instructor->id,
-            'classroom_name' => 'Adviser Class',
-            'class_code' => 'ADV-001',
-        ]);
-        ClassroomMember::create([
-            'classroom_id' => $classroom->id,
-            'user_id' => $student->id,
-            'status' => 'approved',
-        ]);
-
         $this->actingAs($admin)
             ->get(route('admin.students.index'))
             ->assertOk()
@@ -160,8 +146,7 @@ class AdminAccountTest extends TestCase
             ->assertSee('href="'.route('admin.accounts.index').'"', false)
             ->assertSee('name="q"', false)
             ->assertSee('material-symbols-outlined lt-input-icon', false)
-            ->assertSee($student->email)
-            ->assertSee($instructor->first_name.' '.$instructor->last_name);
+            ->assertSee($student->email);
 
         $this->actingAs($admin)
             ->get(route('admin.accounts.index'))

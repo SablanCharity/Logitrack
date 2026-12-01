@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\RichText;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -126,8 +127,8 @@ PROMPT;
                     return null;
                 }
 
-                $title = trim((string) ($study['title'] ?? ''));
-                $abstract = trim((string) ($study['abstract'] ?? ''));
+                $title = RichText::plainText((string) ($study['title'] ?? ''));
+                $abstract = RichText::plainText((string) ($study['abstract'] ?? ''));
 
                 if ($title === '' && $abstract === '') {
                     return null;

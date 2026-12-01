@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\CapstoneProject;
-use App\Models\Classroom;
-use App\Models\GroupRoom;
+use App\Models\ArchivedCapstone;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,12 +13,6 @@ class SimilarityCheckerEndpointTest extends TestCase
 
     protected User $testUser;
 
-    protected Classroom $testClassroom;
-
-    protected GroupRoom $testGroupRoom;
-
-    protected GroupRoom $secondaryGroupRoom;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -28,28 +20,13 @@ class SimilarityCheckerEndpointTest extends TestCase
         $this->testUser = User::create([
             'first_name' => 'Similarity',
             'last_name' => 'HTTP Test',
-            'email' => 'similarity-http-' . uniqid() . '@example.com',
+            'email' => 'similarity-http-'.uniqid().'@example.com',
             'password' => bcrypt('password'),
             'role' => 'instructor',
             'program' => 'Information Technology',
             'year_section' => 'Test',
             'is_approved' => true,
-        ]);
-
-        $this->testClassroom = Classroom::create([
-            'instructor_id' => $this->testUser->id,
-            'classroom_name' => 'Similarity HTTP Test Classroom',
-            'class_code' => 'SIM-HTTP-' . uniqid(),
-        ]);
-
-        $this->testGroupRoom = GroupRoom::create([
-            'classroom_id' => $this->testClassroom->id,
-            'group_name' => 'Similarity HTTP Approved Group',
-        ]);
-
-        $this->secondaryGroupRoom = GroupRoom::create([
-            'classroom_id' => $this->testClassroom->id,
-            'group_name' => 'Similarity HTTP Draft Group',
+            'is_active' => true,
         ]);
 
         $this->actingAs($this->testUser);
@@ -70,11 +47,8 @@ class SimilarityCheckerEndpointTest extends TestCase
 
     public function test_similarity_checker_accepts_valid_proposed_study(): void
     {
-        $studyBeforeRequest = CapstoneProject::query()
-            ->where(
-                'status',
-                config('similarity.repository_status', 'admin_approved')
-            )
+        $studyBeforeRequest = ArchivedCapstone::query()
+            ->where('status', 'approved')
             ->count();
 
         $this->createApprovedStudy();
@@ -83,10 +57,9 @@ class SimilarityCheckerEndpointTest extends TestCase
             route('similarity.check'),
             [
                 'title' => 'Student Attendance Monitoring System',
-                'abstract' =>
-                    'This study proposes a digital system for '
-                    . 'monitoring student attendance and generating '
-                    . 'attendance reports for teachers.',
+                'abstract' => 'This study proposes a digital system for '
+                    .'monitoring student attendance and generating '
+                    .'attendance reports for teachers.',
             ]
         );
 
@@ -120,34 +93,26 @@ class SimilarityCheckerEndpointTest extends TestCase
 
     public function test_similarity_checker_uses_approved_repository_studies_only(): void
     {
-        $studyBeforeRequest = CapstoneProject::query()
-            ->where(
-                'status',
-                config('similarity.repository_status', 'admin_approved')
-            )
+        $studyBeforeRequest = ArchivedCapstone::query()
+            ->where('status', 'approved')
             ->count();
 
         $this->createApprovedStudy();
 
-        CapstoneProject::create([
-            'group_room_id' => $this->secondaryGroupRoom->id,
-            'submitted_by' => $this->testUser->id,
+        ArchivedCapstone::create([
             'title' => 'Draft Attendance System',
-            'abstract' =>
-                'A draft system for managing student attendance.',
+            'abstract' => 'A draft system for managing student attendance.',
             'program' => 'Information Technology',
-            'year_section' => 'Test',
-            'status' => 'draft',
+            'status' => 'pending',
         ]);
 
         $response = $this->post(
             route('similarity.check'),
             [
                 'title' => 'Student Attendance Monitoring System',
-                'abstract' =>
-                    'This study proposes a digital system for '
-                    . 'monitoring student attendance and generating '
-                    . 'attendance reports for teachers.',
+                'abstract' => 'This study proposes a digital system for '
+                    .'monitoring student attendance and generating '
+                    .'attendance reports for teachers.',
             ]
         );
 
@@ -180,8 +145,7 @@ class SimilarityCheckerEndpointTest extends TestCase
         $response = $this->post(
             route('similarity.check'),
             [
-                'abstract' =>
-                    'This is a valid research abstract with enough text.',
+                'abstract' => 'This is a valid research abstract with enough text.',
             ]
         );
 
@@ -201,26 +165,21 @@ class SimilarityCheckerEndpointTest extends TestCase
         $response->assertSessionHasErrors('abstract');
     }
 
-    protected function createApprovedStudy(): CapstoneProject
+    protected function createApprovedStudy(): ArchivedCapstone
     {
-
-        return CapstoneProject::create([
-            'group_room_id' => $this->testGroupRoom->id,
-            'submitted_by' => $this->testUser->id,
-            'approved_by' => $this->testUser->id,
-            'title' =>
-                'Digital Classroom Attendance Tracking System',
-            'abstract' =>
-                'This project develops a digital attendance '
-                . 'tracking system for schools that enables '
-                . 'instructors to record student attendance '
-                . 'electronically. The system maintains attendance '
-                . 'records, generates reports, and helps teachers '
-                . 'monitor students with frequent absences.',
+        return ArchivedCapstone::create([
+            'title' => 'Digital Classroom Attendance Tracking System',
+            'abstract' => 'This project develops a digital attendance '
+                .'tracking system for schools that enables '
+                .'instructors to record student attendance '
+                .'electronically. The system maintains attendance '
+                .'records, generates reports, and helps teachers '
+                .'monitor students with frequent absences.',
             'program' => 'Information Technology',
-            'year_section' => 'Test',
-            'status' => 'admin_approved',
-            'submitted_at' => now(),
+            'authors' => ['Test Student'],
+            'adviser' => 'Test Instructor',
+            'status' => 'approved',
+            'publication_date' => now()->toDateString(),
             'approved_at' => now(),
         ]);
     }

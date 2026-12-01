@@ -55,7 +55,6 @@ class AdminAccountController extends Controller
                         ->orWhere('year_section', 'like', '%'.$search.'%');
                 });
             })
-            ->with('classroomMemberships.classroom.instructor')
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get();

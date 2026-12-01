@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\CapstoneProject;
-use App\Models\Classroom;
-use App\Models\GroupRoom;
+use App\Models\ArchivedCapstone;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,10 +13,6 @@ class SimilarityCheckerResultStructureTest extends TestCase
 
     protected User $testUser;
 
-    protected Classroom $testClassroom;
-
-    protected GroupRoom $testGroupRoom;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -26,23 +20,13 @@ class SimilarityCheckerResultStructureTest extends TestCase
         $this->testUser = User::create([
             'first_name' => 'Similarity',
             'last_name' => 'Result Test',
-            'email' => 'similarity-result-' . uniqid() . '@example.com',
+            'email' => 'similarity-result-'.uniqid().'@example.com',
             'password' => bcrypt('password'),
             'role' => 'instructor',
             'program' => 'Information Technology',
             'year_section' => 'Test',
             'is_approved' => true,
-        ]);
-
-        $this->testClassroom = Classroom::create([
-            'instructor_id' => $this->testUser->id,
-            'classroom_name' => 'Similarity Result Test Classroom',
-            'class_code' => 'SIM-RESULT-' . uniqid(),
-        ]);
-
-        $this->testGroupRoom = GroupRoom::create([
-            'classroom_id' => $this->testClassroom->id,
-            'group_name' => 'Similarity Result Test Group',
+            'is_active' => true,
         ]);
 
         $this->actingAs($this->testUser);
@@ -62,15 +46,14 @@ class SimilarityCheckerResultStructureTest extends TestCase
             route('similarity.check'),
             [
                 'title' => 'Student Attendance Monitoring System',
-                'abstract' =>
-                    'This study proposes the development of a '
-                    . 'student attendance monitoring system for '
-                    . 'educational institutions. The system will '
-                    . 'allow teachers to record, monitor, and manage '
-                    . 'student attendance electronically. It will '
-                    . 'provide attendance reports and help '
-                    . 'instructors identify students who frequently '
-                    . 'miss classes.',
+                'abstract' => 'This study proposes the development of a '
+                    .'student attendance monitoring system for '
+                    .'educational institutions. The system will '
+                    .'allow teachers to record, monitor, and manage '
+                    .'student attendance electronically. It will '
+                    .'provide attendance reports and help '
+                    .'instructors identify students who frequently '
+                    .'miss classes.',
             ]
         );
 
@@ -150,10 +133,9 @@ class SimilarityCheckerResultStructureTest extends TestCase
             route('similarity.check'),
             [
                 'title' => 'Student Attendance Monitoring System',
-                'abstract' =>
-                    'This study proposes a digital system for '
-                    . 'monitoring student attendance and generating '
-                    . 'attendance reports for teachers.',
+                'abstract' => 'This study proposes a digital system for '
+                    .'monitoring student attendance and generating '
+                    .'attendance reports for teachers.',
             ]
         );
 
@@ -206,10 +188,9 @@ class SimilarityCheckerResultStructureTest extends TestCase
             route('similarity.check'),
             [
                 'title' => 'Student Attendance Monitoring System',
-                'abstract' =>
-                    'This study proposes a digital system for '
-                    . 'monitoring student attendance and generating '
-                    . 'attendance reports for teachers.',
+                'abstract' => 'This study proposes a digital system for '
+                    .'monitoring student attendance and generating '
+                    .'attendance reports for teachers.',
             ]
         );
 
@@ -248,10 +229,9 @@ class SimilarityCheckerResultStructureTest extends TestCase
             route('similarity.check'),
             [
                 'title' => 'Student Attendance Monitoring System',
-                'abstract' =>
-                    'This study proposes a digital system for '
-                    . 'monitoring student attendance and generating '
-                    . 'attendance reports for teachers.',
+                'abstract' => 'This study proposes a digital system for '
+                    .'monitoring student attendance and generating '
+                    .'attendance reports for teachers.',
             ]
         );
 
@@ -262,8 +242,7 @@ class SimilarityCheckerResultStructureTest extends TestCase
         $this->assertNotEmpty($results);
 
         $matchingResult = collect($results)->first(
-            fn (array $result): bool =>
-                $result['title']
+            fn (array $result): bool => $result['title']
                 === 'Digital Classroom Attendance Tracking System'
         );
 
@@ -288,25 +267,21 @@ class SimilarityCheckerResultStructureTest extends TestCase
         );
     }
 
-    protected function createApprovedStudy(): CapstoneProject
+    protected function createApprovedStudy(): ArchivedCapstone
     {
-        return CapstoneProject::create([
-            'group_room_id' => $this->testGroupRoom->id,
-            'submitted_by' => $this->testUser->id,
-            'approved_by' => $this->testUser->id,
-            'title' =>
-                'Digital Classroom Attendance Tracking System',
-            'abstract' =>
-                'This project develops a digital attendance '
-                . 'tracking system for schools that enables '
-                . 'instructors to record student attendance '
-                . 'electronically. The system maintains attendance '
-                . 'records, generates reports, and helps teachers '
-                . 'monitor students with frequent absences.',
+        return ArchivedCapstone::create([
+            'title' => 'Digital Classroom Attendance Tracking System',
+            'abstract' => 'This project develops a digital attendance '
+                .'tracking system for schools that enables '
+                .'instructors to record student attendance '
+                .'electronically. The system maintains attendance '
+                .'records, generates reports, and helps teachers '
+                .'monitor students with frequent absences.',
             'program' => 'Information Technology',
-            'year_section' => 'Test',
-            'status' => 'admin_approved',
-            'submitted_at' => now(),
+            'authors' => ['Test Student'],
+            'adviser' => 'Test Instructor',
+            'status' => 'approved',
+            'publication_date' => now()->toDateString(),
             'approved_at' => now(),
         ]);
     }

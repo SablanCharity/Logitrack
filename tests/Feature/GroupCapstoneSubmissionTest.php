@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\StudentCapstoneSubmissionStatusUpdated;
+use App\Models\CapstoneSubmissionWindow;
 use App\Models\GroupCapstoneMember;
 use App\Models\StudentCapstoneAuthor;
 use App\Models\StudentCapstoneSubmission;
@@ -20,7 +21,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_selected_masterlist_authors_are_saved_as_submission_members(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         $leader = User::factory()->create([
             'student_number' => '202626597',
             'program' => 'BSIT',
@@ -66,7 +69,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_valid_zip_file_with_non_zip_mime_type_is_accepted(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         $leader = User::factory()->create([
             'student_number' => '202626600',
             'program' => 'BSIT',
@@ -104,7 +109,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_individual_submission_saves_authors_and_shows_latest_status_after_submit(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         Mail::fake();
         $leader = User::factory()->create([
             'student_number' => '202626598',
@@ -134,15 +141,19 @@ class GroupCapstoneSubmissionTest extends TestCase
             ->assertDontSee('Each student may participate in only one submission.');
 
         $response = $this->actingAs($leader)->post(route('student.submissions.store'), [
-            'title' => 'An Individual Capstone Study',
-            'abstract' => 'An individual abstract for the selected author.',
+            'title' => '<p><strong>An Individual</strong> Capstone Study<script>alert(1)</script></p>',
+            'abstract' => '<p>An individual <em>abstract</em> for the selected author.</p>',
             'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
             'submitted_date' => '2026-11-11',
             'authors' => [$record->id, $memberRecord->id],
             'study' => UploadedFile::fake()->create('study.pdf', 10, 'application/pdf'),
             'manual' => UploadedFile::fake()->create('manual.pdf', 10, 'application/pdf'),
             'system' => UploadedFile::fake()->create('system.zip', 10, 'application/zip'),
             'mentee_form' => UploadedFile::fake()->create('mentee.pdf', 10, 'application/pdf'),
+            'completion_certificate' => UploadedFile::fake()->create('completion.pdf', 10, 'application/pdf'),
+            'english_critic_certificate' => UploadedFile::fake()->create('english-critic.pdf', 10, 'application/pdf'),
+            'technical_critic_certificate' => UploadedFile::fake()->create('technical-critic.pdf', 10, 'application/pdf'),
         ]);
 
         $response->assertRedirect(route('student.submissions.create'));
@@ -150,7 +161,17 @@ class GroupCapstoneSubmissionTest extends TestCase
         $this->assertDatabaseHas('student_capstone_submissions', [
             'submitted_by' => $leader->id,
             'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
         ]);
+        $richSubmission = StudentCapstoneSubmission::query()->latest('id')->firstOrFail();
+        $this->assertStringContainsString('<strong>An Individual</strong>', $richSubmission->title);
+        $this->assertStringNotContainsString('<script', $richSubmission->title);
+        $this->assertStringNotContainsString('alert(1)', $richSubmission->title);
+        $this->assertStringContainsString('<em>abstract</em>', $richSubmission->abstract);
+        $this->assertSame(
+            hash('sha256', 'an individual capstone study|an individual abstract for the selected author.'),
+            $richSubmission->content_hash,
+        );
         $this->get(route('student.submissions.create'))
             ->assertOk()
             ->assertSee('Each student may participate in only one submission.')
@@ -164,7 +185,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_submitter_can_edit_and_resubmit_a_returned_capstone(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         Mail::fake();
         $student = User::factory()->create([
             'student_number' => '202626615',
@@ -199,6 +222,7 @@ class GroupCapstoneSubmissionTest extends TestCase
                 'title' => 'Updated Capstone Title',
                 'abstract' => 'An updated abstract for the returned capstone.',
                 'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
                 'submitted_date' => '2026-11-12',
             ]);
 
@@ -211,6 +235,7 @@ class GroupCapstoneSubmissionTest extends TestCase
             'return_reason' => null,
             'study_path' => 'existing/study.pdf',
             'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
         ]);
         $this->assertDatabaseCount('student_capstone_authors', 1);
         Mail::assertSent(StudentCapstoneSubmissionStatusUpdated::class, fn (StudentCapstoneSubmissionStatusUpdated $mail): bool => $mail->hasTo($student->email)
@@ -219,6 +244,7 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_resubmission_rejects_a_duplicate_title_and_abstract(): void
     {
+        $this->openSubmissionWindow();
         $student = User::factory()->create([
             'student_number' => '202626619',
             'program' => 'BSCS',
@@ -259,6 +285,7 @@ class GroupCapstoneSubmissionTest extends TestCase
                 'title' => ' TAKEN   CAPSTONE ',
                 'abstract' => 'An ALREADY-USED abstract.',
                 'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
                 'submitted_date' => '2026-11-12',
             ])
             ->assertRedirect(route('student.submissions.create'))
@@ -300,6 +327,7 @@ class GroupCapstoneSubmissionTest extends TestCase
                 'title' => 'Unauthorized title',
                 'abstract' => 'Unauthorized abstract.',
                 'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
                 'submitted_date' => '2026-11-12',
             ])
             ->assertForbidden();
@@ -335,6 +363,7 @@ class GroupCapstoneSubmissionTest extends TestCase
                 'title' => 'Unauthorized title',
                 'abstract' => 'Unauthorized abstract.',
                 'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
                 'submitted_date' => '2026-11-12',
             ])
             ->assertForbidden();
@@ -348,7 +377,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_submitting_student_and_selected_authors_cannot_submit_or_be_selected_again(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         $leader = User::factory()->create([
             'student_number' => '202626610',
             'program' => 'BSCS',
@@ -437,7 +468,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_duplicate_normalized_title_and_abstract_are_rejected(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         Mail::fake();
         $firstStudent = User::factory()->create([
             'student_number' => '202626613',
@@ -490,7 +523,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_individual_submission_rejects_more_than_three_authors(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         $student = User::factory()->create([
             'student_number' => '202626600',
             'program' => 'BSCS',
@@ -516,12 +551,16 @@ class GroupCapstoneSubmissionTest extends TestCase
             'title' => 'A Capstone With Too Many Authors',
             'abstract' => 'An abstract for three authors.',
             'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
             'submitted_date' => '2026-11-11',
             'authors' => $authors,
             'study' => UploadedFile::fake()->create('study.pdf', 10, 'application/pdf'),
             'manual' => UploadedFile::fake()->create('manual.pdf', 10, 'application/pdf'),
             'system' => UploadedFile::fake()->create('system.zip', 10, 'application/zip'),
             'mentee_form' => UploadedFile::fake()->create('mentee.pdf', 10, 'application/pdf'),
+            'completion_certificate' => UploadedFile::fake()->create('completion.pdf', 10, 'application/pdf'),
+            'english_critic_certificate' => UploadedFile::fake()->create('english-critic.pdf', 10, 'application/pdf'),
+            'technical_critic_certificate' => UploadedFile::fake()->create('technical-critic.pdf', 10, 'application/pdf'),
         ]);
 
         $response->assertSessionHasErrors([
@@ -533,7 +572,9 @@ class GroupCapstoneSubmissionTest extends TestCase
 
     public function test_submitting_student_is_added_as_an_author_when_not_selected(): void
     {
+        $this->openSubmissionWindow();
         Storage::fake('local');
+        Storage::fake('private');
         Mail::fake();
         $student = User::factory()->create([
             'student_number' => '202626604',
@@ -561,12 +602,16 @@ class GroupCapstoneSubmissionTest extends TestCase
             'title' => 'Automatic Submitting Author Study',
             'abstract' => 'The submitting student is always an author.',
             'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
             'submitted_date' => '2026-11-11',
             'authors' => [$otherRecord->id],
             'study' => UploadedFile::fake()->create('study.pdf', 10, 'application/pdf'),
             'manual' => UploadedFile::fake()->create('manual.pdf', 10, 'application/pdf'),
             'system' => UploadedFile::fake()->create('system.zip', 10, 'application/zip'),
             'mentee_form' => UploadedFile::fake()->create('mentee.pdf', 10, 'application/pdf'),
+            'completion_certificate' => UploadedFile::fake()->create('completion.pdf', 10, 'application/pdf'),
+            'english_critic_certificate' => UploadedFile::fake()->create('english-critic.pdf', 10, 'application/pdf'),
+            'technical_critic_certificate' => UploadedFile::fake()->create('technical-critic.pdf', 10, 'application/pdf'),
         ])->assertRedirect(route('student.submissions.create'));
 
         $this->assertDatabaseHas('student_capstone_authors', [
@@ -620,12 +665,24 @@ class GroupCapstoneSubmissionTest extends TestCase
             'title' => $title,
             'abstract' => $abstract,
             'adviser' => $adviser->id,
+            'technical_critic' => $adviser->id,
             'submitted_date' => '2026-11-11',
             'authors' => $authors,
             'study' => UploadedFile::fake()->create('study.pdf', 10, 'application/pdf'),
             'manual' => UploadedFile::fake()->create('manual.pdf', 10, 'application/pdf'),
             'system' => UploadedFile::fake()->create('system.zip', 10, 'application/zip'),
             'mentee_form' => UploadedFile::fake()->create('mentee.pdf', 10, 'application/pdf'),
+            'completion_certificate' => UploadedFile::fake()->create('completion.pdf', 10, 'application/pdf'),
+            'english_critic_certificate' => UploadedFile::fake()->create('english-critic.pdf', 10, 'application/pdf'),
+            'technical_critic_certificate' => UploadedFile::fake()->create('technical-critic.pdf', 10, 'application/pdf'),
         ];
+    }
+
+    private function openSubmissionWindow(): void
+    {
+        CapstoneSubmissionWindow::current()->update([
+            'deadline_on' => now()->addDay()->toDateString(),
+            'is_open' => true,
+        ]);
     }
 }

@@ -5,6 +5,7 @@
     $isOjt = $role === 'ojt';
     $isInstructor = $role === 'instructor';
     $isStudent = $role === 'student';
+    $unreadAdminNotifications = $isAdmin ? $user->unreadNotifications()->count() : 0;
 @endphp
 
 <header class="lt-nav lt-nav--landing">
@@ -54,6 +55,11 @@
                             <span class="lt-admin-nav-label">Submission Monitoring</span>
                         </a>
 
+                        <a href="{{ route('admin.notifications.index') }}" class="lt-nav__link lt-admin-nav-link {{ request()->routeIs('admin.notifications.*') ? 'is-active' : '' }}" data-tooltip="Notifications" aria-label="Notifications">
+                            <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+                            <span class="lt-admin-nav-label">Notifications{{ $unreadAdminNotifications > 0 ? ' ('.$unreadAdminNotifications.')' : '' }}</span>
+                        </a>
+
                         <a href="{{ route('admin.announcements.index') }}" class="lt-nav__link lt-admin-nav-link {{ request()->routeIs('admin.announcements.*') ? 'is-active' : '' }}" data-tooltip="Announcements" aria-label="Announcements">
                             <svg class="lt-nav-icon" style="display:block;flex:0 0 22px;width:22px;height:22px;min-width:22px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M3 11v2a2 2 0 0 0 2 2h2l10 5V4L7 9H5a2 2 0 0 0-2 2Z"/>
@@ -85,9 +91,8 @@
 
                 @elseif($isInstructor)
                     <a href="{{ route('dashboard') }}" class="lt-nav__link {{ request()->routeIs('dashboard') ? 'is-active' : '' }}">Dashboard</a>
-                    
-                    </a>
                     <a href="{{ route('instructor.repository.index') }}" class="lt-nav__link {{ request()->routeIs('instructor.repository.*') ? 'is-active' : '' }}">Repository</a>
+                    <a href="{{ route('instructor.student-submissions.index') }}" class="lt-nav__link {{ request()->routeIs('instructor.student-submissions.*') ? 'is-active' : '' }}">Student Submissions</a>
                     <a href="{{ route('similarity.index') }}" class="lt-nav__link {{ request()->routeIs('similarity.*') ? 'is-active' : '' }}">Similarity Checker</a>
 
                 @elseif($isStudent)

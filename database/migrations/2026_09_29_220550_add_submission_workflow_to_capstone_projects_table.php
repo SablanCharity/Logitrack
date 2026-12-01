@@ -17,7 +17,7 @@ return new class extends Migration
                 ->constrained('users')
                 ->nullOnDelete();
 
-            // Instructor/Adviser who verified the metadata
+            // Instructor who verified the metadata
             $table->foreignId('verified_by')
                 ->nullable()
                 ->after('submitted_by')

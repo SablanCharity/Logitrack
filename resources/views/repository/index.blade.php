@@ -27,6 +27,12 @@
         $years = $years ?? collect();
         $capstones = $capstones ?? collect();
 
+        $displayProgram = fn ($value) => match (strtoupper(trim((string) $value))) {
+            'BSIT', 'IT' => 'Bachelor of Science in Information Technology',
+            'BSCS', 'CS' => 'Bachelor of Science in Computer Science',
+            default => $value,
+        };
+
         // Dashboard metric fallbacks.
         // These values should be calculated and passed by RepositoryController.
         $totalCapstoneStudies = $totalCapstoneStudies ?? 0;
@@ -122,7 +128,7 @@
                                             value="{{ $programOption }}"
                                             @selected((string) $program === (string) $programOption)
                                         >
-                                            {{ $programOption }}
+                                            {{ $displayProgram($programOption) }}
                                         </option>
                                     @endif
                                 @endforeach
@@ -508,7 +514,7 @@
                                 </strong>
 
                                 <span class="lt-dashboard-stat__breakdown-label">
-                                    Total Capstone (BSIT)
+                                    Total Capstone (Bachelor of Science in Information Technology)
                                 </span>
                             </div>
 
@@ -518,7 +524,7 @@
                                 </strong>
 
                                 <span class="lt-dashboard-stat__breakdown-label">
-                                    Total Thesis (CS)
+                                    Total Thesis (Bachelor of Science in Computer Science)
                                 </span>
                             </div>
 
@@ -577,12 +583,12 @@
                                         'type' => $recentUpload->source_type,
                                         'return_to' => 'dashboard',
                                     ]) }}">
-                                        {{ $recentUpload->title }}
+                                        {!! \App\Support\RichText::inline($recentUpload->title) !!}
                                     </a>
                                 </h3>
 
                                 <div class="lt-dashboard-recent__meta">
-                                    <span>{{ $recentUpload->program ?? 'Program not specified' }}</span>
+                                    <span>{{ $displayProgram($recentUpload->program) ?? 'Program not specified' }}</span>
                                     <time datetime="{{ $recentUpload->created_at?->toDateString() }}">
                                         Uploaded {{ $recentUpload->created_at?->format('M d, Y') ?? 'date unavailable' }}
                                     </time>
@@ -734,15 +740,15 @@
 
                 @if($feature['study'])
                     <h3 class="lt-dashboard-feature__title">
-                        {{ $feature['study']->title }}
+                        {!! \App\Support\RichText::inline($feature['study']->title) !!}
                     </h3>
 
-                    <p class="lt-repo-abstract">
-                        {{ \Illuminate\Support\Str::limit($feature['study']->abstract, 320) }}
-                    </p>
+                    <div class="lt-repo-abstract rich-text-clamp">
+                        {!! \App\Support\RichText::sanitize($feature['study']->abstract) !!}
+                    </div>
 
                     <div class="lt-dashboard-feature__meta">
-                        <span>{{ $feature['study']->program ?? 'Program not specified' }}</span>
+                        <span>{{ $displayProgram($feature['study']->program) ?? 'Program not specified' }}</span>
 
                         @if($feature['key'] === 'most-viewed')
                             <span>{{ number_format($feature['study']->views_count) }} views</span>
@@ -823,7 +829,7 @@
                             <div class="lt-repo-card__head">
                                 <h2 class="lt-repo-card__title">
                                     <a href="{{ $showRoute }}">
-                                        {{ $capstone->title }}
+                                        {!! \App\Support\RichText::inline($capstone->title) !!}
                                     </a>
                                 </h2>
 
@@ -850,22 +856,26 @@
 
                                 <div>
                                     <dt>Program</dt>
-                                    <dd>{{ $capstone->program ?? 'N/A' }}</dd>
+                                    <dd>{{ $displayProgram($capstone->program) ?? 'N/A' }}</dd>
                                 </div>
 
                                 <div>
-                                    <dt>Instructor / Adviser</dt>
+                                    <dt>Adviser</dt>
                                     <dd>
                                         @if($isOld)
                                             {{ $capstone->adviser ?? 'N/A' }}
                                         @elseif($capstone->source_type === 'student')
                                             {{ trim(($capstone->adviserUser?->first_name ?? '').' '.($capstone->adviserUser?->last_name ?? '')) ?: 'N/A' }}
-                                        @else
-                                            {{ $capstone->groupRoom?->classroom?->instructor?->first_name ?? '' }}
-                                            {{ $capstone->groupRoom?->classroom?->instructor?->last_name ?? '' }}
                                         @endif
                                     </dd>
                                 </div>
+
+                                @if($capstone->source_type === 'student')
+                                    <div>
+                                        <dt>Technical Critic</dt>
+                                        <dd>{{ trim(($capstone->technicalCriticUser?->first_name ?? '').' '.($capstone->technicalCriticUser?->last_name ?? '')) ?: 'N/A' }}</dd>
+                                    </div>
+                                @endif
 
                                 <div>
                                     <dt>{{ $capstone->source_type === 'student' ? 'Date Submitted' : 'Publication Date' }}</dt>
@@ -903,16 +913,6 @@
                                                 {{ $author->masterlistRecord?->name ?: trim(($author->masterlistRecord?->first_name ?? '').' '.($author->masterlistRecord?->last_name ?? '')) }}
                                             </li>
                                         @endforeach
-                                    @else
-                                        @foreach($capstone->groupRoom?->members ?? [] as $member)
-                                            <li>
-                                                <span class="lt-avatar">
-                                                    {{ strtoupper(substr($member->user?->first_name ?? 'U', 0, 1)) }}
-                                                </span>
-                                                {{ $member->user?->first_name ?? '' }}
-                                                {{ $member->user?->last_name ?? '' }}
-                                            </li>
-                                        @endforeach
                                     @endif
 
                                 </ul>
@@ -920,20 +920,17 @@
 
                             <div class="lt-repo-block">
                                 <div class="lt-doc__label">Abstract</div>
-                                <p class="lt-repo-abstract">
-                                    {{ \Illuminate\Support\Str::limit($capstone->abstract ?? '', 250) }}
-                                </p>
+                                <div class="lt-repo-abstract rich-text-clamp">
+                                    {!! \App\Support\RichText::sanitize($capstone->abstract ?? '') !!}
+                                </div>
                             </div>
 
                             <div class="lt-repo-card__foot">
 
-                                @if(auth()->user()?->role === 'admin' && $capstone->source_type !== 'student')
+                                @if(auth()->user()?->role === 'admin' && $isOld)
                                     <form
                                         method="POST"
-                                        action="{{ route('admin.capstone.set-best', [
-                                            'capstoneId' => $capstone->id,
-                                            'type' => $capstone->source_type
-                                        ]) }}"
+                                        action="{{ route('admin.repository.set-best', ['capstoneId' => $capstone->id]) }}"
                                     >
                                         @csrf
                                         @method('PATCH')
@@ -952,7 +949,7 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.repository.destroy', $capstone->id) }}"
-                                        data-confirm="Permanently delete ‘{{ $capstone->title }}’ from the repository? Its uploaded files will also be deleted. This action cannot be undone."
+                                        data-confirm="Permanently delete ‘{{ \App\Support\RichText::plainText($capstone->title) }}’ from the repository? Its uploaded files will also be deleted. This action cannot be undone."
                                         data-confirm-title="Delete study"
                                         data-confirm-button="Delete study"
                                         data-confirm-danger
