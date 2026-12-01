@@ -6,6 +6,8 @@ use App\Models\Announcement;
 use App\Models\ArchivedCapstone;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -212,13 +214,21 @@ class RepositoryDashboardTest extends TestCase
 
     public function test_admin_can_set_one_approved_study_as_best(): void
     {
+        Storage::fake('private');
+
         $admin = User::factory()->create(['role' => 'admin']);
         $previousBest = $this->createStudy('Previous Best', isBest: true);
         $newBest = $this->createStudy('New Best');
 
         $response = $this->actingAs($admin)
             ->from(route('repository.index'))
-            ->patch(route('admin.repository.set-best', ['capstoneId' => $newBest->id]));
+            ->patch(route('admin.repository.set-best', ['capstoneId' => $newBest->id]), [
+                'total_score' => '91.25',
+                'panelist_forms' => [
+                    UploadedFile::fake()->create('panelist-one.pdf', 10, 'application/pdf'),
+                    UploadedFile::fake()->create('panelist-two.pdf', 10, 'application/pdf'),
+                ],
+            ]);
 
         $response->assertRedirect(route('repository.index'))
             ->assertSessionHas('success', 'Best capstone study updated.');
@@ -229,11 +239,169 @@ class RepositoryDashboardTest extends TestCase
         $this->assertDatabaseHas('archived_capstones', [
             'id' => $newBest->id,
             'is_best' => true,
+            'total_score' => '91.25',
+        ]);
+
+        $storedPaths = $newBest->fresh()->panelist_evaluation_paths;
+        $this->assertCount(2, $storedPaths);
+
+        foreach ($storedPaths as $path) {
+            Storage::disk('private')->assertExists($path);
+        }
+
+        $downloadResponse = $this->actingAs($admin)
+            ->get(route('admin.repository.best-evidence', [
+                'capstoneId' => $newBest->id,
+                'fileIndex' => 0,
+            ]));
+
+        $downloadResponse->assertOk()->assertHeader('content-disposition');
+        $this->assertStringContainsString(
+            'panelist-evaluation-form-1.pdf',
+            $downloadResponse->headers->get('content-disposition'),
+        );
+
+        $previewResponse = $this->actingAs($admin)
+            ->get(route('admin.repository.best-evidence.preview', [
+                'capstoneId' => $newBest->id,
+                'fileIndex' => 0,
+            ]));
+
+        $previewResponse->assertOk()->assertHeader('content-disposition');
+        $this->assertStringContainsString(
+            'inline; filename="panelist-evaluation-form-1.pdf"',
+            $previewResponse->headers->get('content-disposition'),
+        );
+
+        $this->actingAs($admin)
+            ->get(route('repository.index'))
+            ->assertOk()
+            ->assertSee('Selected as Best')
+            ->assertSee('Preview form 1')
+            ->assertSee('Preview form 2');
+
+        $student = User::factory()->create(['role' => 'student']);
+        $this->actingAs($student)
+            ->get(route('admin.repository.best-evidence', [
+                'capstoneId' => $newBest->id,
+                'fileIndex' => 0,
+            ]))
+            ->assertForbidden();
+        $this->get(route('admin.repository.best-evidence.preview', [
+            'capstoneId' => $newBest->id,
+            'fileIndex' => 0,
+        ]))
+            ->assertForbidden();
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Download form 1');
+    }
+
+    public function test_admin_must_provide_a_score_and_panelist_form_before_replacing_the_best_study(): void
+    {
+        Storage::fake('private');
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $previousBest = $this->createStudy('Previous Best', isBest: true);
+        $candidate = $this->createStudy('Candidate Best');
+
+        $this->actingAs($admin)
+            ->from(route('repository.index'))
+            ->patch(route('admin.repository.set-best', ['capstoneId' => $candidate->id]))
+            ->assertRedirect(route('repository.index'))
+            ->assertSessionHasErrors([
+                'total_score' => 'Enter the total score before selecting this study.',
+                'panelist_forms' => 'Upload at least one panelist final-defense evaluation form.',
+            ]);
+
+        $this->assertDatabaseHas('archived_capstones', [
+            'id' => $previousBest->id,
+            'is_best' => true,
+        ]);
+        $this->assertDatabaseHas('archived_capstones', [
+            'id' => $candidate->id,
+            'is_best' => false,
+        ]);
+        $this->assertSame([], Storage::disk('private')->allFiles());
+    }
+
+    public function test_admin_cannot_select_a_best_study_with_an_invalid_panelist_form(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $candidate = $this->createStudy('Candidate Best');
+
+        $this->actingAs($admin)
+            ->from(route('repository.index'))
+            ->patch(route('admin.repository.set-best', ['capstoneId' => $candidate->id]), [
+                'total_score' => '88',
+                'panelist_forms' => [
+                    UploadedFile::fake()->create('malware.exe', 10, 'application/x-msdownload'),
+                ],
+            ])
+            ->assertRedirect(route('repository.index'))
+            ->assertSessionHasErrors([
+                'panelist_forms.0' => 'Each evaluation form must be a PDF, Word document, or image.',
+            ]);
+
+        $this->assertDatabaseHas('archived_capstones', [
+            'id' => $candidate->id,
+            'is_best' => false,
+        ]);
+    }
+
+    public function test_admin_cannot_select_a_best_study_with_a_negative_total_score(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $candidate = $this->createStudy('Candidate Best');
+
+        $this->actingAs($admin)
+            ->from(route('repository.index'))
+            ->patch(route('admin.repository.set-best', ['capstoneId' => $candidate->id]), [
+                'total_score' => '-1',
+                'panelist_forms' => [
+                    UploadedFile::fake()->create('panelist-final-defense.pdf', 10, 'application/pdf'),
+                ],
+            ])
+            ->assertRedirect(route('repository.index'))
+            ->assertSessionHasErrors([
+                'total_score' => 'The total score must be zero or greater.',
+            ]);
+
+        $this->assertDatabaseHas('archived_capstones', [
+            'id' => $candidate->id,
+            'is_best' => false,
+        ]);
+    }
+
+    public function test_admin_cannot_select_a_best_study_with_a_score_above_100(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $candidate = $this->createStudy('Candidate Best');
+
+        $this->actingAs($admin)
+            ->from(route('repository.index'))
+            ->patch(route('admin.repository.set-best', ['capstoneId' => $candidate->id]), [
+                'total_score' => '100.01',
+                'panelist_forms' => [
+                    UploadedFile::fake()->create('panelist-final-defense.pdf', 10, 'application/pdf'),
+                ],
+            ])
+            ->assertRedirect(route('repository.index'))
+            ->assertSessionHasErrors([
+                'total_score' => 'The total score may not exceed 100.',
+            ]);
+
+        $this->assertDatabaseHas('archived_capstones', [
+            'id' => $candidate->id,
+            'is_best' => false,
         ]);
     }
 
     public function test_admin_can_set_an_archived_study_as_best_and_dashboard_detects_most_viewed_study(): void
     {
+        Storage::fake('private');
+
         $admin = User::factory()->create(['role' => 'admin']);
         $bestStudy = ArchivedCapstone::create([
             'title' => 'Best Archived Study',
@@ -250,13 +418,19 @@ class RepositoryDashboardTest extends TestCase
             ->patch(route('admin.repository.set-best', [
                 'capstoneId' => $bestStudy->id,
                 'type' => 'old',
-            ]))
+            ]), [
+                'total_score' => '87.5',
+                'panelist_forms' => [
+                    UploadedFile::fake()->create('panelist-final-defense.pdf', 10, 'application/pdf'),
+                ],
+            ])
             ->assertRedirect(route('repository.index'))
             ->assertSessionHas('success', 'Best capstone study updated.');
 
         $this->assertDatabaseHas('archived_capstones', [
             'id' => $bestStudy->id,
             'is_best' => true,
+            'total_score' => '87.50',
         ]);
 
         $this->actingAs($admin)
@@ -264,6 +438,8 @@ class RepositoryDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Best Archived Study')
             ->assertSee('Most Viewed Archived Study')
+            ->assertSee('87.50')
+            ->assertSee('Download form 1')
             ->assertSee('15 views');
     }
 

@@ -29,6 +29,8 @@ class ArchivedCapstone extends Model
         'return_reason',
         'is_best',
         'views_count',
+        'total_score',
+        'panelist_evaluation_paths',
     ];
 
     protected function casts(): array
@@ -40,6 +42,8 @@ class ArchivedCapstone extends Model
             'approved_at' => 'datetime',
             'is_best' => 'boolean',
             'views_count' => 'integer',
+            'total_score' => 'decimal:2',
+            'panelist_evaluation_paths' => 'array',
         ];
     }
 

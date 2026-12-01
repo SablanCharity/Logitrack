@@ -13,6 +13,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class RepositoryController extends Controller
 {
@@ -537,9 +538,11 @@ class RepositoryController extends Controller
                 $capstone->metadata_image_path,
                 ...($capstone->metadata_image_paths ?? []),
             ]);
+            $evaluationPaths = array_filter($capstone->panelist_evaluation_paths ?? []);
 
             $capstone->delete();
             Storage::disk('public')->delete($imagePaths);
+            Storage::disk('private')->delete($evaluationPaths);
         } else {
             $submission = StudentCapstoneSubmission::query()
                 ->where('status', 'approved')
@@ -563,24 +566,96 @@ class RepositoryController extends Controller
 
     public function setBestStudy(Request $request, int $capstoneId): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'type' => ['nullable', 'in:old'],
+            'total_score' => ['required', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'panelist_forms' => ['required', 'array', 'min:1'],
+            'panelist_forms.*' => ['required', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:20480'],
+        ], [
+            'total_score.required' => 'Enter the total score before selecting this study.',
+            'total_score.min' => 'The total score must be zero or greater.',
+            'total_score.max' => 'The total score may not exceed 100.',
+            'total_score.decimal' => 'The total score may have no more than two decimal places.',
+            'panelist_forms.required' => 'Upload at least one panelist final-defense evaluation form.',
+            'panelist_forms.min' => 'Upload at least one panelist final-defense evaluation form.',
+            'panelist_forms.*.mimes' => 'Each evaluation form must be a PDF, Word document, or image.',
+            'panelist_forms.*.max' => 'Each evaluation form must be no larger than 20 MB.',
         ]);
 
-        DB::transaction(function () use ($capstoneId): void {
-            $capstone = ArchivedCapstone::query()
-                ->where('status', 'approved')
-                ->lockForUpdate()
-                ->findOrFail($capstoneId);
+        $storedPaths = [];
+        $previousPaths = [];
 
-            ArchivedCapstone::query()
-                ->where('is_best', true)
-                ->update(['is_best' => false]);
+        try {
+            foreach ($validated['panelist_forms'] as $panelistForm) {
+                $storedPaths[] = $panelistForm->store('best-capstone-evaluations', 'private');
+            }
 
-            $capstone->update(['is_best' => true]);
-        });
+            DB::transaction(function () use ($capstoneId, $validated, $storedPaths, &$previousPaths): void {
+                $capstone = ArchivedCapstone::query()
+                    ->where('status', 'approved')
+                    ->lockForUpdate()
+                    ->findOrFail($capstoneId);
+
+                $previousPaths = $capstone->panelist_evaluation_paths ?? [];
+
+                ArchivedCapstone::query()
+                    ->where('is_best', true)
+                    ->update(['is_best' => false]);
+
+                $capstone->update([
+                    'is_best' => true,
+                    'total_score' => $validated['total_score'],
+                    'panelist_evaluation_paths' => $storedPaths,
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('private')->delete($storedPaths);
+
+            throw $exception;
+        }
+
+        Storage::disk('private')->delete($previousPaths);
 
         return back()->with('success', 'Best capstone study updated.');
+    }
+
+    public function downloadBestEvidence(int $capstoneId, int $fileIndex): BinaryFileResponse
+    {
+        $path = $this->bestEvidencePath($capstoneId, $fileIndex);
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $downloadName = 'panelist-evaluation-form-'.($fileIndex + 1)
+            .($extension === '' ? '' : '.'.$extension);
+
+        return response()->download(Storage::disk('private')->path($path), $downloadName, [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    public function previewBestEvidence(int $capstoneId, int $fileIndex): BinaryFileResponse
+    {
+        $path = $this->bestEvidencePath($capstoneId, $fileIndex);
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $previewName = 'panelist-evaluation-form-'.($fileIndex + 1)
+            .($extension === '' ? '' : '.'.$extension);
+
+        return response()->file(Storage::disk('private')->path($path), [
+            'Content-Disposition' => 'inline; filename="'.$previewName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    private function bestEvidencePath(int $capstoneId, int $fileIndex): string
+    {
+        $capstone = ArchivedCapstone::query()
+            ->where('status', 'approved')
+            ->findOrFail($capstoneId);
+        $path = $capstone->panelist_evaluation_paths[$fileIndex] ?? null;
+
+        abort_unless(is_string($path) && Storage::disk('private')->exists($path), 404);
+
+        return $path;
     }
 
     /*

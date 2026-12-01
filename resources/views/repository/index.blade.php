@@ -459,6 +459,20 @@
             </div>
         @endif
 
+        @if($errors->any())
+            <div class="lt-alert lt-alert--warning" role="alert">
+                <span class="lt-alert__icon">!</span>
+                <div>
+                    <strong>Best study was not updated:</strong>
+                    <ul class="lt-best-study-selection__errors">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        @endif
+
         @if($showDashboardOverview)
             <section class="lt-dashboard-stats" aria-label="Repository metrics">
 
@@ -480,6 +494,10 @@
                         >
                             {{ $dashboardStudies['best']->title }}
                         </a>
+                        <span class="lt-dashboard-stat__score">
+                            Total score:
+                            <strong>{{ $dashboardStudies['best']->total_score ?? 'Not recorded' }}</strong>
+                        </span>
                     @else
                         <strong class="lt-dashboard-stat__value">Not selected</strong>
                     @endif
@@ -755,6 +773,30 @@
                         @endif
                     </div>
 
+                    @if($feature['key'] === 'best')
+                        <p class="lt-dashboard-feature__score">
+                            Total score: {{ $feature['study']->total_score ?? 'Not recorded' }}
+                        </p>
+
+                        @if(auth()->user()?->role === 'admin' && !empty($feature['study']->panelist_evaluation_paths))
+                            <div class="lt-dashboard-best-evidence">
+                                <span class="lt-dashboard-best-evidence__label">Panelist evaluation forms</span>
+                                <div class="lt-dashboard-best-evidence__links">
+                                    @foreach($feature['study']->panelist_evaluation_paths as $fileIndex => $path)
+                                        <a
+                                            href="{{ route('admin.repository.best-evidence', [
+                                                'capstoneId' => $feature['study']->id,
+                                                'fileIndex' => $fileIndex,
+                                            ]) }}"
+                                        >
+                                            Download form {{ $fileIndex + 1 }}
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+                    @endif
+
                     <div class="lt-repo-card__foot">
                         <a
                             href="{{ route('repository.show', [
@@ -928,21 +970,78 @@
                             <div class="lt-repo-card__foot">
 
                                 @if(auth()->user()?->role === 'admin' && $isOld)
-                                    <form
-                                        method="POST"
-                                        action="{{ route('admin.repository.set-best', ['capstoneId' => $capstone->id]) }}"
-                                    >
-                                        @csrf
-                                        @method('PATCH')
-
-                                        <button
-                                            type="submit"
-                                            class="lt-btn {{ $capstone->is_best ? 'lt-btn--ghost' : 'lt-btn--outline' }} lt-btn--sm"
-                                            @disabled($capstone->is_best)
+                                    @if($capstone->is_best)
+                                        <div class="lt-best-study-evidence-actions">
+                                            @foreach($capstone->panelist_evaluation_paths ?? [] as $fileIndex => $path)
+                                                <a
+                                                    href="{{ route('admin.repository.best-evidence.preview', [
+                                                        'capstoneId' => $capstone->id,
+                                                        'fileIndex' => $fileIndex,
+                                                    ]) }}"
+                                                    class="lt-btn lt-btn--sm lt-best-study-evidence-preview"
+                                                    target="_blank"
+                                                    rel="noopener"
+                                                    aria-label="Preview panelist evaluation form {{ $fileIndex + 1 }}"
+                                                >
+                                                    Preview form {{ $fileIndex + 1 }}
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                        <span class="lt-btn lt-btn--ghost lt-btn--sm">Selected as Best</span>
+                                    @else
+                                        <details
+                                            class="lt-best-study-selection"
+                                            @if((string) old('capstone_id') === (string) $capstone->id) open @endif
                                         >
-                                            {{ $capstone->is_best ? 'Selected as Best' : 'Set as Best' }}
-                                        </button>
-                                    </form>
+                                            <summary class="lt-btn lt-btn--outline lt-btn--sm">Set as Best</summary>
+                                            <form
+                                                method="POST"
+                                                enctype="multipart/form-data"
+                                                action="{{ route('admin.repository.set-best', ['capstoneId' => $capstone->id]) }}"
+                                                class="lt-form lt-best-study-selection__form"
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="type" value="old">
+                                                <input type="hidden" name="capstone_id" value="{{ $capstone->id }}">
+
+                                                <label class="lt-field">
+                                                    <span class="lt-label">Total score</span>
+                                                    <input
+                                                        type="number"
+                                                        name="total_score"
+                                                        class="lt-input"
+                                                        min="0"
+                                                        max="100"
+                                                        step="0.01"
+                                                        value="{{ old('total_score') }}"
+                                                        required
+                                                    >
+                                                </label>
+
+                                                <label class="lt-field">
+                                                    <span class="lt-label">Final-defense evaluation forms</span>
+                                                    <input
+                                                        type="file"
+                                                        name="panelist_forms[]"
+                                                        class="lt-input"
+                                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                                        multiple
+                                                        required
+                                                    >
+                                                    <span class="lt-hint">Upload at least one form from the panelists. PDF, Word, or image files up to 20 MB each.</span>
+                                                </label>
+
+                                                <button
+                                                    type="submit"
+                                                    class="lt-btn lt-btn--primary lt-btn--sm"
+                                                    data-loading-text="Saving..."
+                                                >
+                                                    Save score and select
+                                                </button>
+                                            </form>
+                                        </details>
+                                    @endif
                                 @endif
 
                                 @if(auth()->user()?->role === 'admin' && !$isDashboard)

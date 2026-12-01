@@ -63,6 +63,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('admin')->group(function () {
         Route::patch('/admin/repository/{capstoneId}/best', [RepositoryController::class, 'setBestStudy'])
             ->name('admin.repository.set-best');
+        Route::get('/admin/repository/{capstoneId}/best-evidence/{fileIndex}', [RepositoryController::class, 'downloadBestEvidence'])
+            ->whereNumber('fileIndex')
+            ->name('admin.repository.best-evidence');
+        Route::get('/admin/repository/{capstoneId}/best-evidence/{fileIndex}/preview', [RepositoryController::class, 'previewBestEvidence'])
+            ->whereNumber('fileIndex')
+            ->name('admin.repository.best-evidence.preview');
         Route::get('/admin/repository/{capstoneId}/edit', [RepositoryController::class, 'edit'])->name('admin.repository.edit');
         Route::put('/admin/repository/{capstoneId}', [RepositoryController::class, 'update'])->name('admin.repository.update');
         Route::delete('/admin/repository/{capstoneId}', [RepositoryController::class, 'destroy'])->name('admin.repository.destroy');

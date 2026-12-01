@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Upload Legacy Capstone (OCR) &middot; LogiTrack</title>
+    <title>Upload Archived Capstone (OCR) &middot; LogiTrack</title>
     @vite(['resources/css/logitrack.css', 'resources/js/logitrack.js'])
 </head>
 
@@ -16,7 +16,7 @@
 
         <div class="lt-page-head">
             <span class="lt-eyebrow">OCR Scanner &amp; Import</span>
-            <h1>Upload Legacy Capstone Document</h1>
+            <h1>Upload Archived Capstone Document</h1>
             <p class="lt-page-head__sub">Upload a scanned document, image of an old capstone paper to automatically extract its metadata using Tesseract OCR.</p>
         </div>
 
