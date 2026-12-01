@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Announcement;
 use App\Models\ArchivedCapstone;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,6 +47,55 @@ class RepositoryDashboardTest extends TestCase
             'type' => 'old',
             'return_to' => 'dashboard',
         ])).'"', $dashboardStats);
+    }
+
+    public function test_student_dashboards_only_show_announcements_for_their_program(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $computerScienceStudent = User::factory()->create([
+            'role' => 'student',
+            'program' => 'BSCS',
+        ]);
+        $informationTechnologyStudent = User::factory()->create([
+            'role' => 'student',
+            'program' => 'BSIT',
+        ]);
+
+        foreach ([
+            ['Everyone announcement', 'all', null],
+            ['All students announcement', 'students', null],
+            ['CS students announcement', 'students', 'BSCS'],
+            ['IT students announcement', 'students', 'BSIT'],
+            ['Instructor announcement', 'instructors', null],
+        ] as [$title, $audience, $audienceProgram]) {
+            Announcement::create([
+                'user_id' => $admin->id,
+                'title' => $title,
+                'message' => 'Dashboard audience test.',
+                'audience' => $audience,
+                'audience_program' => $audienceProgram,
+                'is_published' => true,
+                'published_at' => now(),
+            ]);
+        }
+
+        $computerScienceDashboard = $this->actingAs($computerScienceStudent)->get(route('dashboard'));
+
+        $computerScienceDashboard->assertOk()
+            ->assertSee('Everyone announcement')
+            ->assertSee('All students announcement')
+            ->assertSee('CS students announcement')
+            ->assertDontSee('IT students announcement')
+            ->assertDontSee('Instructor announcement');
+
+        $informationTechnologyDashboard = $this->actingAs($informationTechnologyStudent)->get(route('dashboard'));
+
+        $informationTechnologyDashboard->assertOk()
+            ->assertSee('Everyone announcement')
+            ->assertSee('All students announcement')
+            ->assertSee('IT students announcement')
+            ->assertDontSee('CS students announcement')
+            ->assertDontSee('Instructor announcement');
     }
 
     public function test_dashboard_shows_the_four_most_recent_approved_uploads_between_metrics_and_featured_content(): void

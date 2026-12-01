@@ -12,6 +12,7 @@ class Announcement extends Model
         'title',
         'message',
         'audience',
+        'audience_program',
         'is_published',
         'published_at',
         'expires_at',

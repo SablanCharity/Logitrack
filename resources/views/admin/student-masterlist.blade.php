@@ -12,7 +12,7 @@
         <div class="lt-page-head">
             <span class="lt-eyebrow">Admin Verification</span>
             <h1>Student Masterlist</h1>
-            <p class="lt-page-head__sub">Upload a CSV with student_number and name columns. Every extracted student is enrolled immediately.</p>
+            <p class="lt-page-head__sub">Upload a CSV with student_number, name, and program columns (BSCS or BSIT). Every extracted student is enrolled immediately.</p>
         </div>
 
         @if(session('success')) <div class="lt-alert lt-alert--success" role="status">{{ session('success') }}</div> @endif
@@ -22,20 +22,22 @@
         <div class="lt-card lt-mt-lg">
             <div class="lt-card__head">
                 <div>
+                    <h2 class="lt-card__title">Student masterlist CSV template</h2>
+                    <p class="lt-card__desc">Download the template and add each student's number, name, and program (BSCS or BSIT).</p>
+                </div>
+                <a href="{{ asset('student-masterlist-template.csv') }}" download="student-masterlist-template.csv" class="lt-btn lt-btn--outline">Download CSV template</a>
+            </div>
+        </div>
+
+        <div class="lt-card lt-mt-lg">
+            <div class="lt-card__head">
+                <div>
                     <h2 class="lt-card__title">Upload student masterlist</h2>
-                    <p class="lt-card__desc">Choose the program and CSV file together. Extracted students are enrolled immediately.</p>
+                    <p class="lt-card__desc">Provide a program for each student in the CSV. Extracted students are enrolled immediately.</p>
                 </div>
             </div>
             <form method="POST" action="{{ route('admin.student-masterlist.upload') }}" enctype="multipart/form-data" class="lt-form">
                 @csrf
-                <div class="lt-field">
-                    <label for="program" class="lt-label">Program</label>
-                    <select id="program" name="program" class="lt-select" required>
-                        <option value="">Select program</option>
-                        <option value="BSCS">Bachelor of Science in Computer Science</option>
-                        <option value="BSIT">Bachelor of Science in Information Technology</option>
-                    </select>
-                </div>
                 <div class="lt-field">
                     <label for="masterlist" class="lt-label">CSV file</label>
                     <input id="masterlist" name="masterlist" type="file" accept=".csv,.txt" class="lt-input" required>

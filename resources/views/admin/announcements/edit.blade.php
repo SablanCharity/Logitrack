@@ -1,4 +1,9 @@
 @php($pageTitle = 'Edit Announcement')
+@php($selectedAudience = old('audience', match ($announcement->audience_program) {
+    'BSCS' => 'cs_students',
+    'BSIT' => 'it_students',
+    default => $announcement->audience,
+}))
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -45,9 +50,11 @@
                 <div class="lt-announcement-form__field">
                     <label for="audience" class="lt-label">Audience</label>
                     <select id="audience" name="audience" required class="lt-input">
-                        <option value="all" @selected(old('audience', $announcement->audience) === 'all')>Everyone</option>
-                        <option value="students" @selected(old('audience', $announcement->audience) === 'students')>Students Only</option>
-                        <option value="instructors" @selected(old('audience', $announcement->audience) === 'instructors')>Instructors Only</option>
+                        <option value="all" @selected($selectedAudience === 'all')>Everyone</option>
+                        <option value="students" @selected($selectedAudience === 'students')>All Students</option>
+                        <option value="cs_students" @selected($selectedAudience === 'cs_students')>CS Students Only</option>
+                        <option value="it_students" @selected($selectedAudience === 'it_students')>IT Students Only</option>
+                        <option value="instructors" @selected($selectedAudience === 'instructors')>Instructors Only</option>
                     </select>
                     @error('audience')<p class="lt-field-error">{{ $message }}</p>@enderror
                 </div>

@@ -60,7 +60,7 @@
                     </div>
                     <p class="lt-announcement-manage-card__message">{{ $announcement->message }}</p>
                     <div class="lt-announcement-manage-card__footer">
-                        <span class="lt-announcement-audience">Audience: <strong>{{ match($announcement->audience) { 'students' => 'Students Only', 'instructors' => 'Instructors Only', default => 'Everyone' } }}</strong></span>
+                        <span class="lt-announcement-audience">Audience: <strong>{{ match($announcement->audience_program ?? $announcement->audience) { 'BSCS' => 'CS Students Only', 'BSIT' => 'IT Students Only', 'students' => 'All Students', 'instructors' => 'Instructors Only', default => 'Everyone' } }}</strong></span>
                         @if($announcement->expires_at)
                             <span class="lt-announcement-expiry">Expires {{ $announcement->expires_at->format('M d, Y') }}</span>
                         @endif

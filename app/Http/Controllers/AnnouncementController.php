@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Announcement;
 use App\Mail\AnnouncementPublished;
+use App\Models\Announcement;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Throwable;
 
 class AnnouncementController extends Controller
 {
+    private const AUDIENCE_PROGRAMS = [
+        'cs_students' => 'BSCS',
+        'it_students' => 'BSIT',
+    ];
+
     // Display all announcements for the administrator.
     public function index(): View
     {
@@ -38,12 +43,12 @@ class AnnouncementController extends Controller
             'message' => ['required', 'string', 'max:10000'],
             'audience' => [
                 'required',
-                'in:all,students,instructors'
+                'in:all,students,instructors,cs_students,it_students',
             ],
             'expires_at' => [
                 'nullable',
                 'date',
-                'after:now'
+                'after:now',
             ],
         ]);
 
@@ -51,7 +56,7 @@ class AnnouncementController extends Controller
             'user_id' => $request->user()->id,
             'title' => $validated['title'],
             'message' => $validated['message'],
-            'audience' => $validated['audience'],
+            ...$this->audienceAttributes($validated['audience']),
             'is_published' => true,
             'published_at' => now(),
             'expires_at' => $validated['expires_at'] ?? null,
@@ -93,16 +98,19 @@ class AnnouncementController extends Controller
             'message' => ['required', 'string', 'max:10000'],
             'audience' => [
                 'required',
-                'in:all,students,instructors'
+                'in:all,students,instructors,cs_students,it_students',
             ],
             'expires_at' => [
                 'nullable',
                 'date',
-                'after:now'
+                'after:now',
             ],
         ]);
 
-        $announcement->update($validated);
+        $announcement->update([
+            ...$validated,
+            ...$this->audienceAttributes($validated['audience']),
+        ]);
 
         return redirect()
             ->route('admin.announcements.index')
@@ -133,6 +141,9 @@ class AnnouncementController extends Controller
 
         if ($announcement->audience === 'students') {
             $recipients->where('role', 'student');
+            if ($announcement->audience_program !== null) {
+                $recipients->where('program', $announcement->audience_program);
+            }
         } elseif ($announcement->audience === 'instructors') {
             $recipients->where('role', 'instructor')->where('is_approved', true);
         } else {
@@ -173,5 +184,23 @@ class AnnouncementController extends Controller
         });
 
         return [$sentCount, $failedCount, $recipientCount];
+    }
+
+    /**
+     * @return array{audience:string, audience_program:?string}
+     */
+    private function audienceAttributes(string $audience): array
+    {
+        if (isset(self::AUDIENCE_PROGRAMS[$audience])) {
+            return [
+                'audience' => 'students',
+                'audience_program' => self::AUDIENCE_PROGRAMS[$audience],
+            ];
+        }
+
+        return [
+            'audience' => $audience,
+            'audience_program' => null,
+        ];
     }
 }

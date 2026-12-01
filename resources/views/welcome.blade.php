@@ -466,7 +466,7 @@
                         <div class="lt-register-dialog__name-fields">
                             <div class="lt-field">
                                 <label for="landing-first-name" class="lt-label">{{ __('First Name') }}</label>
-                                <input id="landing-first-name" class="lt-input {{ old('_form') === 'register' && $errors->has('first_name') ? 'is-invalid' : '' }}" type="text" name="first_name" value="{{ old('_form') === 'register' ? old('first_name') : '' }}" required minlength="2" maxlength="60" autocomplete="given-name" aria-describedby="first-name-status">
+                                <input id="landing-first-name" class="lt-input {{ old('_form') === 'register' && $errors->has('first_name') ? 'is-invalid' : '' }}" type="text" name="first_name" value="{{ old('_form') === 'register' ? old('first_name') : '' }}" required minlength="2" maxlength="60" autocomplete="given-name" aria-describedby="first-name-status" readonly>
                                 <small id="first-name-status" class="lt-live-status" aria-live="polite"></small>
                                 @if (old('_form') === 'register')
                                     @foreach($errors->get('first_name') as $message)
@@ -477,7 +477,7 @@
 
                             <div class="lt-field">
                                 <label for="landing-last-name" class="lt-label">{{ __('Last Name') }}</label>
-                                <input id="landing-last-name" class="lt-input {{ old('_form') === 'register' && $errors->has('last_name') ? 'is-invalid' : '' }}" type="text" name="last_name" value="{{ old('_form') === 'register' ? old('last_name') : '' }}" required minlength="2" maxlength="60" autocomplete="family-name" aria-describedby="last-name-status">
+                                <input id="landing-last-name" class="lt-input {{ old('_form') === 'register' && $errors->has('last_name') ? 'is-invalid' : '' }}" type="text" name="last_name" value="{{ old('_form') === 'register' ? old('last_name') : '' }}" required minlength="2" maxlength="60" autocomplete="family-name" aria-describedby="last-name-status" readonly>
                                 <small id="last-name-status" class="lt-live-status" aria-live="polite"></small>
                                 @if (old('_form') === 'register')
                                     @foreach($errors->get('last_name') as $message)
@@ -489,7 +489,7 @@
 
                         <div class="lt-field lt-register-dialog__field--full">
                             <label for="landing-email" class="lt-label">{{ __('School Email') }}</label>
-                            <input id="landing-email" class="lt-input {{ old('_form') === 'register' && $errors->has('email') ? 'is-invalid' : '' }}" type="email" name="email" value="{{ old('_form') === 'register' ? old('email') : '' }}" required maxlength="254" autocomplete="email" aria-describedby="email-status">
+                            <input id="landing-email" class="lt-input {{ old('_form') === 'register' && $errors->has('email') ? 'is-invalid' : '' }}" type="email" name="email" value="{{ old('_form') === 'register' ? old('email') : '' }}" required maxlength="254" autocomplete="email" aria-describedby="email-status" readonly>
                             <span class="lt-hint">We will send a verification code to this email before creating your account.</span>
                             <small id="email-status" class="lt-live-status" aria-live="polite"></small>
                             @if (old('_form') === 'register')
@@ -502,8 +502,8 @@
                         <div class="lt-field">
                             <label for="landing-password" class="lt-label">{{ __('Create Password') }}</label>
                             <div class="lt-input-wrap">
-                                <input id="landing-password" class="lt-input {{ old('_form') === 'register' && $errors->has('password') ? 'is-invalid' : '' }}" type="password" name="password" required minlength="12" autocomplete="new-password" aria-describedby="password-status">
-                                <button type="button" class="lt-eye" data-toggle-password="#landing-password" aria-pressed="false" aria-label="Show password">
+                                <input id="landing-password" class="lt-input {{ old('_form') === 'register' && $errors->has('password') ? 'is-invalid' : '' }}" type="password" name="password" required minlength="12" autocomplete="new-password" aria-describedby="password-status" readonly>
+                                <button type="button" class="lt-eye" data-toggle-password="#landing-password" aria-pressed="false" aria-label="Show password" disabled>
                                     <svg class="lt-eye__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
                                     <svg class="lt-eye__off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
                                 </button>
@@ -519,8 +519,8 @@
                         <div class="lt-field">
                             <label for="landing-password-confirmation" class="lt-label">{{ __('Confirm Password') }}</label>
                             <div class="lt-input-wrap">
-                                <input id="landing-password-confirmation" class="lt-input {{ old('_form') === 'register' && $errors->has('password_confirmation') ? 'is-invalid' : '' }}" type="password" name="password_confirmation" required minlength="12" autocomplete="new-password" aria-describedby="confirm-password-status">
-                                <button type="button" class="lt-eye" data-toggle-password="#landing-password-confirmation" aria-pressed="false" aria-label="Show password">
+                                <input id="landing-password-confirmation" class="lt-input {{ old('_form') === 'register' && $errors->has('password_confirmation') ? 'is-invalid' : '' }}" type="password" name="password_confirmation" required minlength="12" autocomplete="new-password" aria-describedby="confirm-password-status" readonly>
+                                <button type="button" class="lt-eye" data-toggle-password="#landing-password-confirmation" aria-pressed="false" aria-label="Show password" disabled>
                                     <svg class="lt-eye__on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
                                     <svg class="lt-eye__off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
                                 </button>
@@ -634,18 +634,51 @@
             };
             if (Object.values(fields).some(field => !field)) return;
 
+            const registrationFields = [
+                fields.first,
+                fields.last,
+                fields.email,
+                fields.password,
+                fields.confirmation
+            ];
+            const passwordToggles = Array.from(form.querySelectorAll('[data-toggle-password]'));
             const checkUrl = form.dataset.checkUrl;
             let studentRequest = 0, emailRequest = 0;
             let studentState = 'unchecked', emailState = 'unchecked';
             let submitting = false;
 
-            // Show red warnings only. Successful checks remain visually quiet.
-            function showStatus(id, message) {
+            function setRegistrationFieldsEnabled(enabled) {
+                registrationFields.forEach(field => {
+                    field.readOnly = !enabled;
+                });
+                passwordToggles.forEach(toggle => {
+                    toggle.disabled = !enabled;
+                });
+            }
+
+            registrationFields.forEach(field => {
+                field.addEventListener('click', function () {
+                    if (!this.readOnly) return;
+
+                    let message = 'Enter a valid student number from the masterlist before continuing.';
+                    if (studentState === 'not_in_masterlist') {
+                        message = "Can't create account, student number does not exist in the student masterlist.";
+                    } else if (studentState === 'taken') {
+                        message = "Can't create account, this student number already has a registered account.";
+                    } else if (studentState === 'checking') {
+                        message = 'Please wait while we verify your student number.';
+                    }
+                    showStatus('student-number-status', message);
+                });
+            });
+
+            // Keep warnings prominent while showing progress neutrally.
+            function showStatus(id, message, isWarning = true) {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.textContent = message || '';
                 el.style.display = message ? 'block' : 'none';
-                el.style.color = '#dc2626';
+                el.style.color = isWarning ? '#dc2626' : '#64748b';
             }
 
             function checkStudentFormat() {
@@ -666,8 +699,12 @@
                 const requestId = ++studentRequest;
                 if (!checkStudentFormat()) {
                     studentState = 'invalid';
+                    setRegistrationFieldsEnabled(false);
                     return false;
                 }
+                setRegistrationFieldsEnabled(false);
+                studentState = 'checking';
+                showStatus('student-number-status', 'Checking student number...', false);
                 try {
                     const query = new URLSearchParams({ student_number: value });
                     const response = await fetch(`${checkUrl}?${query}`, {
@@ -687,6 +724,7 @@
                         message = 'This student number does not exist in the student masterlist.';
                     } else if (data.student_number === 'available') {
                         studentState = 'available';
+                        setRegistrationFieldsEnabled(true);
                     } else {
                         throw new Error('Unexpected student number check response.');
                     }
@@ -697,19 +735,27 @@
                     console.error(error);
                     if (requestId === studentRequest) {
                         studentState = 'unchecked';
+                        const message = 'Could not verify this student number. Check your connection and try again.';
                         fields.student.setCustomValidity('');
-                        showStatus('student-number-status', '');
+                        showStatus('student-number-status', message);
                     }
-                    // The registration endpoint performs the authoritative check.
-                    return true;
+                    return false;
                 }
             }
 
             fields.student.addEventListener('input', function () {
                 this.value = this.value.replace(/[^0-9]/g, '').slice(0, 9);
+                setRegistrationFieldsEnabled(false);
                 studentState = 'unchecked';
                 fields.student.setCustomValidity('');
-                checkStudentFormat();
+                if (checkStudentFormat()) {
+                    checkStudentAvailability();
+                }
+            });
+            fields.student.addEventListener('blur', function () {
+                if (studentState === 'unchecked' && checkStudentFormat()) {
+                    checkStudentAvailability();
+                }
             });
 
             // Name checks: permit letters, spaces, apostrophes and hyphens.
@@ -856,6 +902,24 @@
                 event.preventDefault();
                 if (submitting) return;
 
+                if (!checkStudentFormat()) {
+                    setRegistrationFieldsEnabled(false);
+                    fields.student.reportValidity();
+                    return;
+                }
+
+                if (studentState !== 'available') {
+                    submitting = true;
+                    const studentAvailable = await checkStudentAvailability();
+                    submitting = false;
+                    if (!studentAvailable || studentState !== 'available') {
+                        if (studentState !== 'checking') {
+                            fields.student.reportValidity();
+                        }
+                        return;
+                    }
+                }
+
                 fields.email.value = fields.email.value.trim().toLowerCase();
                 fields.first.value = fields.first.value.trim().replace(/\s+/g, ' ');
                 fields.last.value = fields.last.value.trim().replace(/\s+/g, ' ');
@@ -893,6 +957,10 @@
                 }
                 HTMLFormElement.prototype.submit.call(form);
             });
+
+            if (fields.student.value) {
+                checkStudentAvailability();
+            }
         });
         </script>
     </body>

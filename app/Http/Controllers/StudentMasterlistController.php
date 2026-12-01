@@ -71,25 +71,25 @@ class StudentMasterlistController extends Controller
     {
         $validated = $request->validate([
             'masterlist' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
-            'program' => ['required', 'in:BSCS,BSIT'],
         ]);
 
         $handle = fopen($validated['masterlist']->getRealPath(), 'rb');
         $headers = array_map(fn ($header) => strtolower(trim((string) $header)), fgetcsv($handle) ?: []);
-        $required = ['student_number', 'name'];
+        $required = ['student_number', 'name', 'program'];
 
         if (array_diff($required, $headers) !== []) {
             fclose($handle);
 
             return back()->withErrors([
-                'masterlist' => 'The CSV must include student_number and name columns.',
+                'masterlist' => 'The CSV must include student_number, name, and program columns.',
             ]);
         }
 
         $rows = [];
         $studentNumbers = [];
-        $duplicateStudentNumbers = [];
+        $duplicateRowCount = 0;
         $seenStudentNumbers = [];
+        $hasInvalidProgram = false;
 
         while (($row = fgetcsv($handle)) !== false) {
             $data = array_combine($headers, array_pad($row, count($headers), null));
@@ -99,11 +99,20 @@ class StudentMasterlistController extends Controller
             }
 
             $studentNumber = trim((string) $data['student_number']);
-            $data['student_number'] = $studentNumber;
-            $rows[] = $data;
 
             if (isset($seenStudentNumbers[$studentNumber])) {
-                $duplicateStudentNumbers[$studentNumber] = true;
+                $duplicateRowCount++;
+
+                continue;
+            }
+
+            $program = strtoupper(trim((string) ($data['program'] ?? '')));
+            $data['student_number'] = $studentNumber;
+            $data['program'] = $program;
+            $rows[] = $data;
+
+            if (! in_array($program, ['BSCS', 'BSIT'], true)) {
+                $hasInvalidProgram = true;
             }
 
             $studentNumbers[] = $studentNumber;
@@ -112,40 +121,68 @@ class StudentMasterlistController extends Controller
 
         fclose($handle);
 
-        $duplicateStudentNumbers += array_fill_keys(
+        if ($hasInvalidProgram) {
+            return back()->withErrors([
+                'masterlist' => 'Every student row must have BSCS or BSIT in the program column.',
+            ]);
+        }
+
+        $existingStudentNumbers = array_fill_keys(
             StudentMasterlistRecord::query()
-                ->whereIn('student_number', array_unique($studentNumbers))
+                ->whereIn('student_number', $studentNumbers)
                 ->pluck('student_number')
                 ->all(),
             true,
         );
+        $newRows = [];
 
-        DB::transaction(function () use ($rows, $validated): void {
-            foreach ($rows as $data) {
-                StudentMasterlistRecord::updateOrCreate(
-                    ['student_number' => $data['student_number']],
-                    [
-                        'name' => trim((string) ($data['name'] ?? '')) ?: null,
-                        'email' => trim((string) ($data['email'] ?? '')) ?: null,
-                        'program' => $validated['program'],
-                        'status' => 'listed',
-                        'source_file' => $validated['masterlist']->getClientOriginalName(),
-                    ],
-                );
+        foreach ($rows as $data) {
+            if (isset($existingStudentNumbers[$data['student_number']])) {
+                $duplicateRowCount++;
+
+                continue;
+            }
+
+            $newRows[] = $data;
+        }
+
+        if ($newRows === []) {
+            if ($duplicateRowCount > 0) {
+                return back()->with('warning', $this->duplicateWarning($duplicateRowCount));
+            }
+
+            return back()->with('success', 'Masterlist uploaded successfully. All extracted students are enrolled and available for registration.');
+        }
+
+        DB::transaction(function () use ($newRows, $validated): void {
+            foreach ($newRows as $data) {
+                StudentMasterlistRecord::create([
+                    'student_number' => $data['student_number'],
+                    'name' => trim((string) ($data['name'] ?? '')) ?: null,
+                    'email' => trim((string) ($data['email'] ?? '')) ?: null,
+                    'program' => $data['program'],
+                    'status' => 'listed',
+                    'source_file' => $validated['masterlist']->getClientOriginalName(),
+                ]);
             }
         });
 
         $response = back()->with('success', 'Masterlist uploaded successfully. All extracted students are enrolled and available for registration.');
 
-        if ($duplicateStudentNumbers !== []) {
-            $response->with('warning', sprintf(
-                '%d duplicate student record%s detected. Existing records were updated.',
-                count($duplicateStudentNumbers),
-                count($duplicateStudentNumbers) === 1 ? '' : 's',
-            ));
+        if ($duplicateRowCount > 0) {
+            $response->with('warning', $this->duplicateWarning($duplicateRowCount));
         }
 
         return $response;
+    }
+
+    private function duplicateWarning(int $duplicateRowCount): string
+    {
+        return sprintf(
+            'Duplicate student records cannot be added. %d duplicate row%s were skipped; existing records were left unchanged.',
+            $duplicateRowCount,
+            $duplicateRowCount === 1 ? '' : 's',
+        );
     }
 
     public function destroy(Request $request, StudentMasterlistRecord $record): RedirectResponse

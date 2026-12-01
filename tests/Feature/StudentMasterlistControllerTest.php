@@ -52,6 +52,24 @@ class StudentMasterlistControllerTest extends TestCase
             ->assertSee('Masterlist Student');
     }
 
+    public function test_masterlist_upload_uses_the_program_column_in_the_csv_instead_of_a_program_selector(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.student-masterlist.index'))
+            ->assertOk()
+            ->assertDontSee('name="program"', false)
+            ->assertSee('student_number, name, and program columns')
+            ->assertSee('href="'.asset('student-masterlist-template.csv').'"', false)
+            ->assertSee('download="student-masterlist-template.csv"', false);
+
+        $this->assertSame(
+            "student_number,name,program\n",
+            file_get_contents(public_path('student-masterlist-template.csv')),
+        );
+    }
+
     public function test_masterlist_paginates_twenty_records_and_preserves_search(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -174,19 +192,125 @@ class StudentMasterlistControllerTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->post(route('admin.student-masterlist.upload'), [
-            'program' => 'BSCS',
             'masterlist' => UploadedFile::fake()->createWithContent(
                 'students.csv',
-                "student_number,name\n202600904,Existing Student\n202600905,New Student\n202600905,New Student Duplicate\n",
+                "student_number,name,program\n202600904,Changed Existing Student,BSCS\n202600905,New Student,BSCS\n202600905,New Student Duplicate,BSCS\n",
             ),
         ]);
 
         $response->assertRedirect();
-        $response->assertSessionHas('warning', '2 duplicate student records detected. Existing records were updated.');
+        $response->assertSessionHas('warning', 'Duplicate student records cannot be added. 2 duplicate rows were skipped; existing records were left unchanged.');
         $this->assertDatabaseCount('student_masterlist_records', 2);
+        $this->assertDatabaseHas('student_masterlist_records', [
+            'student_number' => '202600904',
+            'name' => 'Existing Student',
+        ]);
+        $this->assertDatabaseHas('student_masterlist_records', [
+            'student_number' => '202600905',
+            'name' => 'New Student',
+        ]);
 
         $this->get(route('admin.student-masterlist.index'))
             ->assertOk()
-            ->assertSee('2 duplicate student records detected. Existing records were updated.');
+            ->assertSee('Duplicate student records cannot be added. 2 duplicate rows were skipped; existing records were left unchanged.');
+    }
+
+    public function test_reupload_skips_existing_records_and_preserves_their_data(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $csvContent = "student_number,name,program\n202600911,First Student,BSCS\n202600912,Second Student,BSIT\n";
+
+        $this->actingAs($admin)
+            ->post(route('admin.student-masterlist.upload'), [
+                'masterlist' => UploadedFile::fake()->createWithContent('students.csv', $csvContent),
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        StudentMasterlistRecord::where('student_number', '202600911')
+            ->firstOrFail()
+            ->update(['name' => 'Manually Updated Student']);
+
+        $this->post(route('admin.student-masterlist.upload'), [
+            'masterlist' => UploadedFile::fake()->createWithContent('students.csv', $csvContent),
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('warning', 'Duplicate student records cannot be added. 2 duplicate rows were skipped; existing records were left unchanged.')
+            ->assertSessionMissing('success');
+
+        $this->assertDatabaseCount('student_masterlist_records', 2);
+        $this->assertDatabaseHas('student_masterlist_records', [
+            'student_number' => '202600911',
+            'name' => 'Manually Updated Student',
+        ]);
+    }
+
+    public function test_masterlist_upload_assigns_each_program_from_its_csv_row(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.student-masterlist.upload'), [
+                'masterlist' => UploadedFile::fake()->createWithContent(
+                    'students.csv',
+                    "student_number,name,program\n202600906,Computer Science Student,BSCS\n202600907,Information Technology Student,BSIT\n",
+                ),
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('student_masterlist_records', [
+            'student_number' => '202600906',
+            'program' => 'BSCS',
+        ]);
+        $this->assertDatabaseHas('student_masterlist_records', [
+            'student_number' => '202600907',
+            'program' => 'BSIT',
+        ]);
+    }
+
+    public function test_masterlist_upload_rejects_missing_program_column(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.student-masterlist.upload'), [
+                'masterlist' => UploadedFile::fake()->createWithContent(
+                    'students.csv',
+                    "student_number,name\n202600908,Student Without Program\n",
+                ),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors([
+                'masterlist' => 'The CSV must include student_number, name, and program columns.',
+            ]);
+
+        $this->assertDatabaseMissing('student_masterlist_records', [
+            'student_number' => '202600908',
+        ]);
+    }
+
+    public function test_masterlist_upload_rejects_invalid_program_without_partial_enrollment(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.student-masterlist.upload'), [
+                'masterlist' => UploadedFile::fake()->createWithContent(
+                    'students.csv',
+                    "student_number,name,program\n202600909,Valid Student,BSCS\n202600910,Invalid Student,Unknown\n",
+                ),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors([
+                'masterlist' => 'Every student row must have BSCS or BSIT in the program column.',
+            ]);
+
+        $this->assertDatabaseMissing('student_masterlist_records', [
+            'student_number' => '202600909',
+        ]);
+        $this->assertDatabaseMissing('student_masterlist_records', [
+            'student_number' => '202600910',
+        ]);
     }
 }

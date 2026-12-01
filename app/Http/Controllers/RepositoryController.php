@@ -52,6 +52,12 @@ class RepositoryController extends Controller
         $announcements = Announcement::query()
             ->where('is_published', true)
             ->whereIn('audience', $audience)
+            ->when($userRole === 'student', function ($query) use ($request): void {
+                $query->where(function ($programQuery) use ($request): void {
+                    $programQuery->whereNull('audience_program')
+                        ->orWhere('audience_program', $request->user()->program);
+                });
+            })
             ->whereNotNull('published_at')
             ->where('published_at', '<=', now())
             ->where(function ($query) {

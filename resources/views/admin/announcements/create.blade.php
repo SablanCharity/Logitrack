@@ -45,7 +45,9 @@
                     <label for="audience" class="lt-label">Audience</label>
                     <select id="audience" name="audience" required class="lt-input">
                         <option value="all" @selected(old('audience', 'all') === 'all')>Everyone</option>
-                        <option value="students" @selected(old('audience') === 'students')>Students Only</option>
+                        <option value="students" @selected(old('audience') === 'students')>All Students</option>
+                        <option value="cs_students" @selected(old('audience') === 'cs_students')>CS Students Only</option>
+                        <option value="it_students" @selected(old('audience') === 'it_students')>IT Students Only</option>
                         <option value="instructors" @selected(old('audience') === 'instructors')>Instructors Only</option>
                     </select>
                     @error('audience')<p class="lt-field-error">{{ $message }}</p>@enderror
