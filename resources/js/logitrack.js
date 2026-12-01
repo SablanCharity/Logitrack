@@ -124,6 +124,8 @@ import 'quill/dist/quill.snow.css';
                 btn.classList.remove('is-loading');
                 btn.removeAttribute('aria-busy');
             }
+            var status = form.querySelector('[data-submit-status]');
+            if (status) status.hidden = true;
         });
     });
 
@@ -375,6 +377,9 @@ import 'quill/dist/quill.snow.css';
 
                 form.dataset.submitting = 'true';
                 form.dataset.dirty = 'false';
+
+                var status = form.querySelector('[data-submit-status]');
+                if (status) status.hidden = false;
 
                 var btn = form.querySelector('button[type="submit"]');
                 if (!btn) return;

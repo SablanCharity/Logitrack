@@ -12,7 +12,6 @@
         <div class="lt-page-head">
             <span class="lt-eyebrow">Admin Verification</span>
             <h1>Student Masterlist</h1>
-            <p class="lt-page-head__sub">Upload a CSV with student_number, name, and program columns (BSCS or BSIT). Every extracted student is enrolled immediately.</p>
         </div>
 
         @if(session('success')) <div class="lt-alert lt-alert--success" role="status">{{ session('success') }}</div> @endif
@@ -22,18 +21,21 @@
         <div class="lt-card lt-mt-lg">
             <div class="lt-card__head">
                 <div>
-                    <h2 class="lt-card__title">Student masterlist CSV template</h2>
-                    <p class="lt-card__desc">Download the template and add each student's number, name, and program (BSCS or BSIT).</p>
+                    <h2 class="lt-card__title">Student masterlist template</h2>
+                    <p class="lt-card__desc">Download template or customize your own. <br> Note: If creating a new template, make sure to include the following columns: student_number, name, and program.</p>
                 </div>
-                <a href="{{ asset('student-masterlist-template.csv') }}" download="student-masterlist-template.csv" class="lt-btn lt-btn--outline">Download CSV template</a>
+                <a href="{{ route('admin.student-masterlist.template') }}" class="lt-btn lt-btn--gold student-masterlist-download">
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                    <span>Download CSV template</span>
+                </a>
             </div>
         </div>
 
         <div class="lt-card lt-mt-lg">
             <div class="lt-card__head">
                 <div>
-                    <h2 class="lt-card__title">Upload student masterlist</h2>
-                    <p class="lt-card__desc">Provide a program for each student in the CSV. Extracted students are enrolled immediately.</p>
+                    <h2 class="lt-card__title">Upload Student Masterlist</h2>
+                    <p class="lt-card__desc">Upload the completed CSV to add students to the masterlist.</p>
                 </div>
             </div>
             <form method="POST" action="{{ route('admin.student-masterlist.upload') }}" enctype="multipart/form-data" class="lt-form">

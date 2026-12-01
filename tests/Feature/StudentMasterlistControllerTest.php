@@ -52,7 +52,7 @@ class StudentMasterlistControllerTest extends TestCase
             ->assertSee('Masterlist Student');
     }
 
-    public function test_masterlist_upload_uses_the_program_column_in_the_csv_instead_of_a_program_selector(): void
+    public function test_masterlist_upload_uses_the_program_column_in_the_csv_template(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
@@ -61,12 +61,23 @@ class StudentMasterlistControllerTest extends TestCase
             ->assertOk()
             ->assertDontSee('name="program"', false)
             ->assertSee('student_number, name, and program columns')
-            ->assertSee('href="'.asset('student-masterlist-template.csv').'"', false)
-            ->assertSee('download="student-masterlist-template.csv"', false);
+            ->assertSee('href="'.route('admin.student-masterlist.template').'"', false)
+            ->assertSee('Download CSV template')
+            ->assertSee('accept=".csv,.txt"', false);
+    }
+
+    public function test_masterlist_template_download_is_a_plain_csv_file(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $response = $this->actingAs($admin)->get(route('admin.student-masterlist.template'));
+
+        $response->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+            ->assertHeader('content-disposition', 'attachment; filename=student-masterlist-template.csv');
 
         $this->assertSame(
             "student_number,name,program\n",
-            file_get_contents(public_path('student-masterlist-template.csv')),
+            file_get_contents($response->baseResponse->getFile()->getPathname()),
         );
     }
 
@@ -192,10 +203,11 @@ class StudentMasterlistControllerTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->post(route('admin.student-masterlist.upload'), [
-            'masterlist' => UploadedFile::fake()->createWithContent(
-                'students.csv',
-                "student_number,name,program\n202600904,Changed Existing Student,BSCS\n202600905,New Student,BSCS\n202600905,New Student Duplicate,BSCS\n",
-            ),
+            'masterlist' => $this->createMasterlistUpload([
+                ['202600904', 'Changed Existing Student', 'BSCS'],
+                ['202600905', 'New Student', 'BSCS'],
+                ['202600905', 'New Student Duplicate', 'BSCS'],
+            ]),
         ]);
 
         $response->assertRedirect();
@@ -218,11 +230,14 @@ class StudentMasterlistControllerTest extends TestCase
     public function test_reupload_skips_existing_records_and_preserves_their_data(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $csvContent = "student_number,name,program\n202600911,First Student,BSCS\n202600912,Second Student,BSIT\n";
+        $masterlist = [
+            ['202600911', 'First Student', 'BSCS'],
+            ['202600912', 'Second Student', 'BSIT'],
+        ];
 
         $this->actingAs($admin)
             ->post(route('admin.student-masterlist.upload'), [
-                'masterlist' => UploadedFile::fake()->createWithContent('students.csv', $csvContent),
+                'masterlist' => $this->createMasterlistUpload($masterlist),
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
@@ -232,7 +247,7 @@ class StudentMasterlistControllerTest extends TestCase
             ->update(['name' => 'Manually Updated Student']);
 
         $this->post(route('admin.student-masterlist.upload'), [
-            'masterlist' => UploadedFile::fake()->createWithContent('students.csv', $csvContent),
+            'masterlist' => $this->createMasterlistUpload($masterlist),
         ])
             ->assertRedirect()
             ->assertSessionHas('warning', 'Duplicate student records cannot be added. 2 duplicate rows were skipped; existing records were left unchanged.')
@@ -251,10 +266,10 @@ class StudentMasterlistControllerTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('admin.student-masterlist.upload'), [
-                'masterlist' => UploadedFile::fake()->createWithContent(
-                    'students.csv',
-                    "student_number,name,program\n202600906,Computer Science Student,BSCS\n202600907,Information Technology Student,BSIT\n",
-                ),
+                'masterlist' => $this->createMasterlistUpload([
+                    ['202600906', 'Computer Science Student', 'Bachelor of Science in Computer Science'],
+                    ['202600907', 'Information Technology Student', 'Bachelor of Science in Information Technology'],
+                ]),
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
@@ -275,9 +290,9 @@ class StudentMasterlistControllerTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('admin.student-masterlist.upload'), [
-                'masterlist' => UploadedFile::fake()->createWithContent(
-                    'students.csv',
-                    "student_number,name\n202600908,Student Without Program\n",
+                'masterlist' => $this->createMasterlistUpload(
+                    [['202600908', 'Student Without Program']],
+                    ['student_number', 'name'],
                 ),
             ])
             ->assertRedirect()
@@ -296,10 +311,10 @@ class StudentMasterlistControllerTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('admin.student-masterlist.upload'), [
-                'masterlist' => UploadedFile::fake()->createWithContent(
-                    'students.csv',
-                    "student_number,name,program\n202600909,Valid Student,BSCS\n202600910,Invalid Student,Unknown\n",
-                ),
+                'masterlist' => $this->createMasterlistUpload([
+                    ['202600909', 'Valid Student', 'BSCS'],
+                    ['202600910', 'Invalid Student', 'Unknown'],
+                ]),
             ])
             ->assertRedirect()
             ->assertSessionHasErrors([
@@ -312,5 +327,27 @@ class StudentMasterlistControllerTest extends TestCase
         $this->assertDatabaseMissing('student_masterlist_records', [
             'student_number' => '202600910',
         ]);
+    }
+
+    /**
+     * @param  array<int, array<int, string>>  $students
+     * @param  array<int, string>  $headers
+     */
+    private function createMasterlistUpload(
+        array $students,
+        array $headers = ['student_number', 'name', 'program'],
+    ): UploadedFile {
+        $handle = fopen('php://temp', 'r+');
+        fputcsv($handle, $headers);
+
+        foreach ($students as $student) {
+            fputcsv($handle, $student);
+        }
+
+        rewind($handle);
+        $content = stream_get_contents($handle);
+        fclose($handle);
+
+        return UploadedFile::fake()->createWithContent('students.csv', $content);
     }
 }

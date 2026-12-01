@@ -35,7 +35,7 @@
         @endif
 
         <section class="lt-card">
-            <form method="POST" action="{{ route('ocr.store') }}" enctype="multipart/form-data" class="lt-form">
+            <form method="POST" action="{{ route('ocr.store') }}" enctype="multipart/form-data" class="lt-form" data-submit-guard>
                 @csrf
 
                 <div class="lt-field">
@@ -51,9 +51,13 @@
                 </div>
 
                 <div style="margin-top: 24px;">
-                    <button type="submit" class="lt-btn lt-btn--primary" style="width: 100%;">
+                    <button type="submit" class="lt-btn lt-btn--primary" style="width: 100%;" data-loading-text="Uploading and extracting...">
                         Upload and Run OCR Extraction
                     </button>
+                    <p class="lt-submit-status" data-submit-status role="status" aria-live="polite" hidden>
+                        <span class="lt-spinner" aria-hidden="true"></span>
+                        <span>Your archive pages are uploading and OCR is extracting metadata. Please keep this page open.</span>
+                    </p>
                 </div>
             </form>
         </section>

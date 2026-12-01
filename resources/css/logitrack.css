@@ -182,7 +182,7 @@ body.lt-body {
 }
 
 .lt-card__desc {
-    color: var(--text-muted);
+    color: var(--danger);
     font-size: .95rem;
     margin-bottom: 20px;
 }
@@ -2850,4 +2850,174 @@ html { scroll-behavior: smooth; }
     .lt-masterlist-filter-form__actions { grid-column: 1 / -1; }
     .lt-masterlist-filter-form__actions .lt-btn { flex: 1 1 0; }
     .lt-masterlist-bulk-actions { align-items: flex-start; flex-direction: column; }
+}
+
+/* ---------- Admin notifications ---------- */
+.lt-notification-icon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lt-notification-badge {
+    position: absolute;
+    top: -8px;
+    right: -10px;
+    display: inline-flex;
+    min-width: 19px;
+    height: 19px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    border: 2px solid var(--navy);
+    border-radius: 999px;
+    background: #d92d20;
+    color: #fff;
+    font-size: .68rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.lt-notification-page .lt-page-head { margin-bottom: 24px; }
+
+.lt-notification-page__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.lt-notification-page__actions form,
+.lt-notification-card__actions form { margin: 0; }
+
+.lt-notification-page__actions .lt-btn,
+.lt-notification-card__actions .lt-btn { white-space: nowrap; }
+
+.lt-notification-page__actions .material-symbols-outlined,
+.lt-notification-card__actions .material-symbols-outlined {
+    font-size: 19px;
+}
+
+.lt-notification-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: .9rem;
+}
+
+.lt-notification-summary strong { color: var(--navy); }
+.lt-notification-summary .material-symbols-outlined { color: var(--green); font-size: 19px; }
+
+.lt-notification-list {
+    display: grid;
+    gap: 14px;
+}
+
+.lt-notification-list .lt-notification-card + .lt-notification-card { margin-top: 0; }
+
+.lt-notification-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 22px 24px;
+    border-left: 4px solid var(--border);
+}
+
+.lt-notification-card.is-unread {
+    border-left-color: #d92d20;
+    background: linear-gradient(90deg, var(--danger-bg) 0%, var(--surface) 44%);
+}
+
+.lt-notification-card__content {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 8px;
+}
+
+.lt-notification-card__heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.lt-notification-card__message {
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.lt-notification-card__date {
+    color: var(--text-muted);
+    font-size: .85rem;
+}
+
+.lt-notification-state {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--surface-alt);
+    color: var(--text-muted);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.lt-notification-state.is-unread {
+    background: #f9d5d5;
+    color: var(--danger);
+}
+
+.lt-notification-card__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+
+.lt-notification-empty {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.lt-notification-empty > .material-symbols-outlined {
+    color: var(--text-muted);
+    font-size: 38px;
+}
+
+.lt-notification-empty p { color: var(--text-muted); }
+
+@media (max-width: 640px) {
+    .lt-notification-page__actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .lt-notification-page__actions form { flex: 1 1 100%; }
+    .lt-notification-page__actions .lt-btn { width: 100%; }
+
+    .lt-notification-card {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 18px;
+        padding: 20px;
+    }
+
+    .lt-notification-card__actions { justify-content: flex-start; }
+    .lt-notification-card__actions form { display: flex; flex: 1 1 130px; }
+    .lt-notification-card__actions .lt-btn { width: 100%; }
 }

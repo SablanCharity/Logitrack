@@ -55,9 +55,14 @@
                             <span class="lt-admin-nav-label">Submission Monitoring</span>
                         </a>
 
-                        <a href="{{ route('admin.notifications.index') }}" class="lt-nav__link lt-admin-nav-link {{ request()->routeIs('admin.notifications.*') ? 'is-active' : '' }}" data-tooltip="Notifications" aria-label="Notifications">
-                            <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
-                            <span class="lt-admin-nav-label">Notifications{{ $unreadAdminNotifications > 0 ? ' ('.$unreadAdminNotifications.')' : '' }}</span>
+                        <a href="{{ route('admin.notifications.index') }}" class="lt-nav__link lt-admin-nav-link {{ request()->routeIs('admin.notifications.*') ? 'is-active' : '' }}" data-tooltip="Notifications" aria-label="{{ $unreadAdminNotifications > 0 ? 'Notifications, '.$unreadAdminNotifications.' unread' : 'Notifications' }}">
+                            <span class="lt-notification-icon">
+                                <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+                                @if($unreadAdminNotifications > 0)
+                                    <span class="lt-notification-badge" aria-hidden="true">{{ $unreadAdminNotifications }}</span>
+                                @endif
+                            </span>
+                            <span class="lt-admin-nav-label">Notifications</span>
                         </a>
 
                         <a href="{{ route('admin.announcements.index') }}" class="lt-nav__link lt-admin-nav-link {{ request()->routeIs('admin.announcements.*') ? 'is-active' : '' }}" data-tooltip="Announcements" aria-label="Announcements">

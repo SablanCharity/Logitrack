@@ -75,7 +75,24 @@ class AdminAccountController extends Controller
             'file' => ['required', 'file', 'mimes:csv,txt,xls,xlsx', 'max:10240'],
         ]);
 
-        $import = new InstructorImport;
+        $headingRow = 1;
+
+        if (in_array(strtolower($validated['file']->getClientOriginalExtension()), ['csv', 'txt'], true)) {
+            $handle = fopen($validated['file']->getRealPath(), 'rb');
+            $firstRow = fgetcsv($handle) ?: [];
+            fclose($handle);
+
+            $firstRow = array_map(function ($value): string {
+                $value = preg_replace('/^\xEF\xBB\xBF/', '', (string) $value);
+
+                return strtolower(trim($value));
+            }, $firstRow);
+            if (! in_array('email', $firstRow, true) || (! in_array('name', $firstRow, true) && ! in_array('first_name', $firstRow, true))) {
+                $headingRow = 2;
+            }
+        }
+
+        $import = new InstructorImport($headingRow);
         try {
             Excel::import($import, $validated['file']);
         } catch (NoTypeDetectedException $exception) {
@@ -121,6 +138,11 @@ class AdminAccountController extends Controller
         return redirect()
             ->route('admin.accounts.index')
             ->with('success', $rows->count().' instructor account(s) imported and credentials emailed successfully.');
+    }
+
+    public function downloadInstructorTemplate()
+    {
+        return response()->download(public_path('instructor-account-template.csv'));
     }
 
     public function update(Request $request, User $user): RedirectResponse

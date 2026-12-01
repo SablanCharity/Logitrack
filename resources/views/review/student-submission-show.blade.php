@@ -172,19 +172,21 @@
                 @endif
             </section>
 
-            <section class="lt-card lt-mt-lg">
-                <h2 class="lt-card__title">Return for correction</h2>
-                <p class="lt-card__desc">Explain what the student needs to correct before resubmitting.</p>
-                <form method="POST" action="{{ route('admin.student-submissions.return', $submission) }}" class="lt-form">
-                    @csrf
-                    @method('PATCH')
-                    <div class="lt-field">
-                        <label for="return_reason" class="lt-label">Return reason</label>
-                        <textarea id="return_reason" name="return_reason" class="lt-textarea" rows="5" maxlength="1000" required>{{ old('return_reason') }}</textarea>
-                    </div>
-                    <button type="submit" class="lt-btn lt-btn--danger-strong">Return capstone</button>
-                </form>
-            </section>
+            @if($submission->status === 'submitted')
+                <section class="lt-card lt-mt-lg">
+                    <h2 class="lt-card__title">Return for correction</h2>
+                    <p class="lt-card__desc">Explain what the student needs to correct before resubmitting.</p>
+                    <form method="POST" action="{{ route('admin.student-submissions.return', $submission) }}" class="lt-form">
+                        @csrf
+                        @method('PATCH')
+                        <div class="lt-field">
+                            <label for="return_reason" class="lt-label">Return reason</label>
+                            <textarea id="return_reason" name="return_reason" class="lt-textarea" rows="5" maxlength="1000" required>{{ old('return_reason') }}</textarea>
+                        </div>
+                        <button type="submit" class="lt-btn lt-btn--danger-strong">Return capstone</button>
+                    </form>
+                </section>
+            @endif
         @endif
     </main>
 </body>

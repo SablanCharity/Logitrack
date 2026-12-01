@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
-});
+})->name('welcome');
 
 Route::middleware(['auth', 'active'])->group(function () {
 
@@ -67,8 +67,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::put('/admin/repository/{capstoneId}', [RepositoryController::class, 'update'])->name('admin.repository.update');
         Route::delete('/admin/repository/{capstoneId}', [RepositoryController::class, 'destroy'])->name('admin.repository.destroy');
         Route::get('/admin/accounts', [AdminAccountController::class, 'index'])->name('admin.accounts.index');
+        Route::get('/admin/accounts/instructor-template', [AdminAccountController::class, 'downloadInstructorTemplate'])->name('admin.accounts.template');
         Route::get('/admin/students', [AdminAccountController::class, 'students'])->name('admin.students.index');
         Route::get('/admin/student-masterlist', [StudentMasterlistController::class, 'index'])->name('admin.student-masterlist.index');
+        Route::get('/admin/student-masterlist/template', [StudentMasterlistController::class, 'downloadTemplate'])->name('admin.student-masterlist.template');
         Route::post('/admin/student-masterlist', [StudentMasterlistController::class, 'upload'])->name('admin.student-masterlist.upload');
         Route::delete('/admin/student-masterlist', [StudentMasterlistController::class, 'destroySelected'])->name('admin.student-masterlist.destroy-selected');
         Route::delete('/admin/student-masterlist/{record}', [StudentMasterlistController::class, 'destroy'])->name('admin.student-masterlist.destroy');

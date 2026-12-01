@@ -588,6 +588,10 @@ class StudentCapstoneSubmissionController extends Controller
     {
         abort_unless(auth()->user()->role === 'admin', 403);
 
+        if ($submission->status !== 'submitted') {
+            return back()->with('error', 'Only a newly submitted capstone can be returned. The student must resubmit it before it can be returned again.');
+        }
+
         $validated = $request->validate([
             'return_reason' => ['required', 'string', 'max:1000'],
         ]);

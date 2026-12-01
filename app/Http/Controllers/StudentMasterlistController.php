@@ -7,9 +7,19 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentMasterlistController extends Controller
 {
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        return response()->download(
+            public_path('student-masterlist-template.csv'),
+            'student-masterlist-template.csv',
+            ['Content-Type' => 'text/csv; charset=UTF-8'],
+        );
+    }
+
     public function index(Request $request): View
     {
         $validated = $request->validate([
@@ -74,10 +84,26 @@ class StudentMasterlistController extends Controller
         ]);
 
         $handle = fopen($validated['masterlist']->getRealPath(), 'rb');
-        $headers = array_map(fn ($header) => strtolower(trim((string) $header)), fgetcsv($handle) ?: []);
-        $required = ['student_number', 'name', 'program'];
 
-        if (array_diff($required, $headers) !== []) {
+        if ($handle === false) {
+            return back()->withErrors([
+                'masterlist' => 'The uploaded CSV file could not be read.',
+            ]);
+        }
+
+        $required = ['student_number', 'name', 'program'];
+        $headers = [];
+
+        while (($headerRow = fgetcsv($handle)) !== false) {
+            $normalizedHeaders = array_map(fn ($header): string => $this->normalizeHeader($header), $headerRow);
+
+            if (array_diff($required, $normalizedHeaders) === []) {
+                $headers = $normalizedHeaders;
+                break;
+            }
+        }
+
+        if ($headers === []) {
             fclose($handle);
 
             return back()->withErrors([
@@ -92,7 +118,8 @@ class StudentMasterlistController extends Controller
         $hasInvalidProgram = false;
 
         while (($row = fgetcsv($handle)) !== false) {
-            $data = array_combine($headers, array_pad($row, count($headers), null));
+            $row = array_slice(array_pad($row, count($headers), null), 0, count($headers));
+            $data = array_combine($headers, $row);
 
             if (! $data || trim((string) ($data['student_number'] ?? '')) === '') {
                 continue;
@@ -106,7 +133,12 @@ class StudentMasterlistController extends Controller
                 continue;
             }
 
-            $program = strtoupper(trim((string) ($data['program'] ?? '')));
+            $programInput = mb_strtolower(trim((string) ($data['program'] ?? '')));
+            $program = match ($programInput) {
+                'bscs', 'bachelor of science in computer studies', 'bachelor of science in computer science' => 'BSCS',
+                'bsit', 'bachelor of science in information technology' => 'BSIT',
+                default => strtoupper(trim((string) ($data['program'] ?? ''))),
+            };
             $data['student_number'] = $studentNumber;
             $data['program'] = $program;
             $rows[] = $data;
@@ -174,6 +206,14 @@ class StudentMasterlistController extends Controller
         }
 
         return $response;
+    }
+
+    private function normalizeHeader(mixed $header): string
+    {
+        return trim(
+            strtolower(preg_replace('/[^a-z0-9]+/i', '_', trim((string) $header)) ?? ''),
+            '_',
+        );
     }
 
     private function duplicateWarning(int $duplicateRowCount): string

@@ -23,7 +23,14 @@
         @endif
         <section class="lt-card">
             <div class="lt-card__head">
-                <h2>Upload Instructors list</h2>
+                <div>
+                    <h2 class="lt-card__title">Upload Instructor List</h2>
+                    <p class="lt-card__desc">Use the CSV template with email and name columns, or upload a supported spreadsheet.</p>
+                </div>
+                <a href="{{ route('admin.accounts.template') }}" class="lt-btn lt-btn--gold">
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                    <span>Download CSV Template</span>
+                </a>
             </div>
             @if($errors->any())
                 <div class="lt-alert lt-alert--error" role="alert"><span class="lt-alert__icon">!</span><div>{{ $errors->first() }}</div></div>

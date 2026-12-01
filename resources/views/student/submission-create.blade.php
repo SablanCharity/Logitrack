@@ -183,7 +183,11 @@
             </section>
             @endif
 
-            <button type="submit" class="lt-btn lt-btn--primary" data-loading-text="{{ $submission ? 'Resubmitting...' : 'Uploading...' }}" @disabled(!$submissionWindow->isCurrentlyOpen())>{{ $submission ? 'Save changes and resubmit' : 'Submit complete requirements' }}</button>
+            <button type="submit" class="lt-btn lt-btn--primary" data-loading-text="{{ $submission ? 'Resubmitting capstone...' : 'Submitting capstone...' }}" @disabled(!$submissionWindow->isCurrentlyOpen())>{{ $submission ? 'Save changes and resubmit' : 'Submit complete requirements' }}</button>
+            <p class="lt-submit-status" data-submit-status role="status" aria-live="polite" hidden>
+                <span class="lt-spinner" aria-hidden="true"></span>
+                <span>{{ $submission ? 'Your capstone and updated files are being submitted. Please keep this page open.' : 'Your capstone and files are being submitted. Please keep this page open.' }}</span>
+            </p>
         </form>
         @elseif($submission)
             @if($submission->status === 'returned')
